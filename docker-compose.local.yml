@@ -1,0 +1,23 @@
+# Essai sur un ordinateur (démonstration, sans nom de domaine) :
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+#   Site : http://localhost:8080 (ou https://localhost, certificat local non reconnu par le navigateur)
+# Codes SMS affichés à l'écran, paiements Wave / Orange Money simulés, comptes fictifs.
+services:
+  backend:
+    environment:
+      NODE_ENV: development
+      CORS_ORIGINS: http://localhost:8080,https://localhost
+      TRUST_PROXY_HOPS: "1"
+      OTP_DEV_MODE: "true"
+      PAYMENTS_SANDBOX: "true"
+      DEMO_TOOLS: "true"
+      SEED_DEMO: "true"
+    ports:
+      - "4000:4000"
+  frontend:
+    ports:
+      - "8080:8080"
+  caddy:
+    environment:
+      DOMAIN: localhost
+      ACME_EMAIL: demo@example.com

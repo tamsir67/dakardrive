@@ -1,0 +1,23 @@
+# Caddy : HTTPS automatique (certificat Let's Encrypt obtenu et renouvelé seul), HTTP/2 et HTTP/3, compression.
+# Les variables DOMAIN et ACME_EMAIL viennent du fichier .env (voir docker-compose.yml).
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	# Téléversement des photos d'état des lieux : 6 Mo maximum par requête
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy frontend:8080
+}
+
+# www.dakardrive.sn → dakardrive.sn
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

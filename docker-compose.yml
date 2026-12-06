@@ -1,0 +1,114 @@
+# DakarDrive : pile complète prête pour la mise en ligne.
+#
+#   Internet ──HTTPS──▶ caddy (certificat Let's Encrypt automatique, ports 80/443)
+#                         └──▶ frontend (nginx : site + relais /api et /uploads)
+#                                 └──▶ backend (API Node.js) ──▶ db (PostgreSQL 16)
+#   db-backup : sauvegarde quotidienne de la base (14 jours conservés).
+#
+# Seuls les ports 80 et 443 sont ouverts sur Internet ; la base et l'API restent sur le réseau privé Docker.
+#   cp .env.example .env  →  remplir  →  docker compose up -d --build
+# Guide complet : DEPLOIEMENT.md. Essai sur ordinateur : docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+name: dakardrive
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: dakardrive
+      POSTGRES_USER: dakardrive
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définissez POSTGRES_PASSWORD dans .env}
+      TZ: Africa/Dakar
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dakardrive -d dakardrive"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    init: true
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${BACKEND_NODE_ENV:-production}
+      DATABASE_URL: postgres://dakardrive:${POSTGRES_PASSWORD}@db:5432/dakardrive
+      JWT_SECRET: ${JWT_SECRET:?Définissez JWT_SECRET (32 caractères minimum)}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Définissez PAYMENT_WEBHOOK_SECRET}
+      TELEMATICS_API_KEY: ${TELEMATICS_API_KEY:?Définissez TELEMATICS_API_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${DOMAIN}}
+      # Relais de confiance devant l'API : Caddy puis nginx (adresse IP réelle du client pour la limitation de débit).
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
+      OTP_DEV_MODE: ${OTP_DEV_MODE:-false}
+      PAYMENTS_SANDBOX: ${PAYMENTS_SANDBOX:-false}
+      DEMO_TOOLS: ${DEMO_TOOLS:-false}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      MIGRATE_ON_START: "true"
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - frontend
+    environment:
+      DOMAIN: ${DOMAIN:?Définissez DOMAIN (ex. dakardrive.sn) dans .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Définissez ACME_EMAIL (adresse pour Let's Encrypt) dans .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  db-backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: dakardrive
+      PGDATABASE: dakardrive
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: Africa/Dakar
+    volumes:
+      - ./backups:/backups
+      - ./deploy/sauvegarde.sh:/sauvegarde.sh:ro
+    entrypoint: ["/bin/sh", "/sauvegarde.sh"]
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:

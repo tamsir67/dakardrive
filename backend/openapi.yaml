@@ -1,0 +1,927 @@
+openapi: 3.1.0
+info:
+  title: API DakarDrive
+  version: 1.0.0
+  description: |
+    API REST de la plateforme DakarDrive (location de véhicules entre particuliers et agences au Sénégal).
+
+    - **Devise** : franc CFA (XOF), montants entiers en FCFA.
+    - **Fuseau** : Africa/Dakar (UTC+0). Dates au format `AAAA-MM-JJ`.
+    - **Authentification** : jeton d'accès JWT (15 min) dans l'en-tête `Authorization: Bearer …`,
+      renouvelé par le cookie httpOnly `dd_refresh` (30 jours, rotation à chaque usage).
+    - **Erreurs** : toujours `{ "error": { "code", "message", "details?" } }`, messages en français.
+    - **Données personnelles** : traitement conforme à la loi n° 2008-12 (CDP) — consentement, export, effacement.
+  contact: { name: Support DakarDrive, email: support@dakardrive.sn }
+servers:
+  - url: /api/v1
+tags:
+  - { name: Authentification }
+  - { name: Compte }
+  - { name: Catalogue }
+  - { name: Réservations }
+  - { name: Paiements }
+  - { name: Opérations, description: Inspections, litiges, avis, photos }
+  - { name: GPS }
+  - { name: Administration }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    telematicsKey: { type: apiKey, in: header, name: X-Api-Key }
+    webhookSignature: { type: apiKey, in: header, name: X-DakarDrive-Signature, description: 'HMAC-SHA256 hexadécimal du corps brut' }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Erreur métier ou de validation
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoContent: { description: Succès, sans contenu }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [VALIDATION, KYC_REQUIRED, VEHICLE_UNAVAILABLE] }
+            message: { type: string }
+            details: {}
+    Phone: { type: string, description: 'Numéro libre normalisé en E.164 (ex. « 77 123 45 67 » → +221771234567)', examples: ['77 123 45 67'] }
+    Tokens:
+      type: object
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer, examples: [900] }
+        isNewUser: { type: boolean }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        role: { type: string, enum: [renter, owner, agency, driver, mechanic, delivery_agent, admin] }
+        kycStatus: { type: string, enum: [pending, in_review, verified, rejected] }
+        city: { type: string }
+        segment: { type: string, enum: [Résident, Diaspora, Touriste, Entreprise] }
+        preferredLang: { type: string, enum: [fr, en, wo] }
+        idDocumentNo: { type: [string, 'null'] }
+        driverLicenseNo: { type: [string, 'null'] }
+        isBlacklisted: { type: boolean }
+        rating: { type: number }
+        profileComplete: { type: boolean }
+    Vehicle:
+      type: object
+      description: Les champs plateNumber, lat, lng, speedKmh, immobilized ne sont renvoyés qu'au propriétaire et à l'administration.
+      properties:
+        id: { type: string, format: uuid }
+        ownerId: { type: string, format: uuid }
+        ownerName: { type: string }
+        brand: { type: string }
+        model: { type: string }
+        year: { type: integer }
+        category: { type: string, enum: [SUV 4x4, Berline, Citadine, Van, Utilitaire] }
+        city: { type: string, enum: [Dakar, AIBD, Saly, Petite Côte, Thiès, Saint-Louis] }
+        zone: { type: [string, 'null'] }
+        dailyRateFcfa: { type: integer }
+        depositFcfa: { type: integer }
+        transmission: { type: string, enum: [Automatique, Manuelle] }
+        fuel: { type: string, enum: [Diesel, Essence, Hybride, Électrique] }
+        seats: { type: integer }
+        dailyKmLimit: { type: integer }
+        instantBook: { type: boolean }
+        driverAvailable: { type: boolean }
+        aibdDelivery: { type: boolean }
+        inspectionStatus: { type: string, enum: [pending, approved, conditional, suspended] }
+        allowedZones: { type: [string, 'null'] }
+        rules: { type: [string, 'null'] }
+        imageUrl: { type: [string, 'null'] }
+        rating: { type: [number, 'null'] }
+        tripsCount: { type: integer }
+        plateNumber: { type: string }
+        lat: { type: [number, 'null'] }
+        lng: { type: [number, 'null'] }
+        speedKmh: { type: integer }
+        immobilized: { type: boolean }
+    VehicleInput:
+      type: object
+      required: [brand, model, year, plateNumber, category, city, dailyRateFcfa, depositFcfa, transmission, fuel, seats]
+      properties:
+        brand: { type: string, maxLength: 40 }
+        model: { type: string, maxLength: 60 }
+        year: { type: integer, minimum: 1990 }
+        plateNumber: { type: string, pattern: '^[A-Z]{2}-?\d{3,4}-?[A-Z]{1,2}$', examples: [DK-4513-AH] }
+        category: { type: string, enum: [SUV 4x4, Berline, Citadine, Van, Utilitaire] }
+        city: { type: string, enum: [Dakar, AIBD, Saly, Petite Côte, Thiès, Saint-Louis] }
+        zone: { type: string }
+        dailyRateFcfa: { type: integer, minimum: 5000 }
+        depositFcfa: { type: integer, minimum: 0 }
+        transmission: { type: string, enum: [Automatique, Manuelle] }
+        fuel: { type: string, enum: [Diesel, Essence, Hybride, Électrique] }
+        seats: { type: integer, minimum: 2, maximum: 30 }
+        dailyKmLimit: { type: integer }
+        instantBook: { type: boolean }
+        driverAvailable: { type: boolean }
+        aibdDelivery: { type: boolean }
+        allowedZones: { type: string }
+        rules: { type: string }
+        imageUrl: { type: string, pattern: '^/(images|uploads)/' }
+    QuoteRequest:
+      type: object
+      required: [vehicleId, startDate, endDate]
+      properties:
+        vehicleId: { type: string, format: uuid }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        deliveryMode: { type: string, enum: [Agence, Dakar Domicile/Hôtel, AIBD Terminal, Saly Petite Côte], default: Agence }
+        withDriver: { type: boolean, default: false }
+        insuranceTier: { type: string, enum: [Base RC, Tous Risques DakarDrive], default: Tous Risques DakarDrive }
+        paymentPlan: { type: string, enum: [advance, full], default: advance, description: "Ignoré pour les espèces (paiement intégral à la remise des clés)" }
+        paymentMethod: { type: string, enum: [wave, orange_money, card, bank_transfer, cash], description: "Facultatif pour le devis ; « cash » impose le paiement intégral" }
+    Quote:
+      type: object
+      properties:
+        currency: { const: XOF }
+        days: { type: integer }
+        rentalSubtotalFcfa: { type: integer }
+        driverFeeFcfa: { type: integer }
+        deliveryFeeFcfa: { type: integer }
+        insuranceFeeFcfa: { type: integer }
+        totalFcfa: { type: integer }
+        dueNowFcfa: { type: integer, description: Acompte (30 %) ou totalité }
+        balanceFcfa: { type: integer }
+        balanceDueDate: { type: [string, 'null'], format: date, description: 'Solde exigible 48 h avant le départ' }
+        fullPaymentRequired: { type: boolean }
+        depositFcfa: { type: integer }
+        commissionRatePct: { type: number }
+        commissionFcfa: { type: integer }
+        ownerPayoutFcfa: { type: integer }
+    Booking:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string, examples: [DD-7K3F9Q] }
+        vehicleId: { type: string, format: uuid }
+        vehicleTitle: { type: string }
+        renterId: { type: string, format: uuid }
+        renterName: { type: string }
+        renterPhone: { type: [string, 'null'], description: Visible après confirmation }
+        ownerId: { type: string, format: uuid }
+        ownerName: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        days: { type: integer }
+        deliveryMode: { type: string }
+        withDriver: { type: boolean }
+        insuranceTier: { type: string }
+        paymentMethod: { type: string, enum: [wave, orange_money, card, bank_transfer, cash] }
+        paymentPlan: { type: string, enum: [advance, full] }
+        totalFcfa: { type: integer }
+        dueNowFcfa: { type: integer }
+        paidFcfa: { type: integer }
+        depositFcfa: { type: integer }
+        depositStatus: { type: string, enum: [none, held, released, partial_deduction, forfeited] }
+        depositDeductedFcfa: { type: integer }
+        status: { type: string, enum: [pending_approval, pending_payment, confirmed, active, checked_out, completed, disputed, cancelled] }
+        commissionFcfa: { type: integer, description: Propriétaire et administration uniquement }
+        ownerPayoutFcfa: { type: integer, description: Propriétaire et administration uniquement }
+        hasReview: { type: boolean }
+    Handover:
+      type: object
+      description: Procès-verbal d'état des lieux (remise ou restitution des clés)
+      required: [mileageKm, fuelLevelPct, photoUrls, signatureData]
+      properties:
+        mileageKm: { type: integer }
+        fuelLevelPct: { type: integer, minimum: 0, maximum: 100 }
+        photoUrls: { type: array, minItems: 4, maxItems: 12, items: { type: string, pattern: '^/uploads/' } }
+        signatureData: { type: string, description: 'Signature manuscrite, data:image/png;base64,…' }
+        notes: { type: string }
+        geoLat: { type: number }
+        geoLng: { type: number }
+    PaymentInit:
+      type: object
+      properties:
+        payment:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            provider: { type: string }
+            reference: { type: string }
+            amountFcfa: { type: integer }
+            purpose: { type: string, enum: [advance, full, balance] }
+            status: { type: string, enum: [pending, succeeded, failed, expired] }
+            expiresAt: { type: string, format: date-time }
+        instructions:
+          type: object
+          properties:
+            type: { type: string, enum: [push, ussd, redirect, bank, cash] }
+            ussdCode: { type: string, examples: ['#144#'] }
+            message: { type: string }
+        sandbox: { type: boolean }
+    Inspection:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vehicleId: { type: string, format: uuid }
+        bookingId: { type: [string, 'null'] }
+        type: { type: string, enum: [pre_publication, pre_rental, check_in, check_out, post_rental, post_incident] }
+        mileageKm: { type: integer }
+        fuelLevelPct: { type: integer }
+        defectsSummary: { type: [string, 'null'] }
+        estimatedRepairFcfa: { type: integer }
+        aptitude: { type: string, enum: [APTE, APTE_AVEC_RESERVES, INAPTE_IMMOBILISE] }
+        checklist: { type: [object, 'null'], additionalProperties: { type: boolean } }
+        photoUrls: { type: array, items: { type: string } }
+    Dispute:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        bookingId: { type: string, format: uuid }
+        category: { type: string }
+        description: { type: string }
+        claimedAmountFcfa: { type: integer }
+        approvedDeductionFcfa: { type: integer }
+        status: { type: string, enum: [open, mechanic_review, resolved_deducted, resolved_refunded, closed] }
+        adminDecisionNote: { type: [string, 'null'] }
+    Review:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vehicleId: { type: string, format: uuid }
+        authorName: { type: string }
+        authorSegment: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+        createdAt: { type: string, format: date-time }
+    GpsAlert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vehicleId: { type: string, format: uuid }
+        vehicleTitle: { type: string }
+        alertType: { type: string, enum: [BORDER_PROXIMITY, ZONE_EXIT, GPS_DISCONNECT, OVERSPEED, IMMOBILIZED] }
+        severity: { type: string, enum: [info, warning, critical] }
+        zoneName: { type: [string, 'null'] }
+        lat: { type: number }
+        lng: { type: number }
+        resolved: { type: boolean }
+    Geofence:
+      type: object
+      properties:
+        inAuthorizedZone: { type: boolean }
+        zoneName: { type: [string, 'null'] }
+        nearestBorder: { type: object, properties: { name: { type: string }, distanceKm: { type: number } } }
+        borderWarning: { type: boolean }
+        recommendedAction: { type: string, enum: [NOMINAL, WARNING_ZONE_EXIT, CRITICAL_BORDER_PROXIMITY] }
+    Settings:
+      type: object
+      properties:
+        commissionRatePct: { type: number, minimum: 15, maximum: 20 }
+        insuranceDailyFcfa: { type: integer }
+        driverDailyFcfa: { type: integer }
+        deliveryAibdFcfa: { type: integer }
+        deliveryDakarFcfa: { type: integer }
+        deliverySalyFcfa: { type: integer }
+        advancePct: { type: integer }
+        balanceDueHoursBeforeStart: { type: integer }
+        cashPaymentCapFcfa: { type: integer }
+        depositHoldHoursAfterCheckout: { type: integer }
+        disputeWindowHours: { type: integer }
+        borderAlertRadiusKm: { type: integer }
+        overspeedKmh: { type: integer }
+        maxRentalDays: { type: integer }
+        requireKycForBooking: { type: boolean }
+    Items:
+      type: object
+      properties:
+        items: { type: array, items: {} }
+
+security:
+  - bearer: []
+
+paths:
+  /health:
+    get:
+      tags: [Catalogue]
+      summary: État de l'API et de la base de données
+      security: []
+      responses:
+        '200': { description: Opérationnel }
+        '503': { description: Base indisponible }
+
+  /auth/otp/request:
+    post:
+      tags: [Authentification]
+      summary: Envoie un code de connexion à 6 chiffres par SMS
+      description: 3 demandes maximum par numéro et par 15 minutes. En développement, le code est renvoyé dans `devCode`.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone], properties: { phone: { $ref: '#/components/schemas/Phone' } } } } }
+      responses:
+        '202': { description: Code envoyé, content: { application/json: { schema: { type: object, properties: { expiresIn: { type: integer }, devCode: { type: string } } } } } }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/otp/verify:
+    post:
+      tags: [Authentification]
+      summary: Vérifie le code et ouvre une session (crée le compte au premier passage)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone, code], properties: { phone: { $ref: '#/components/schemas/Phone' }, code: { type: string, pattern: '^\d{6}$' } } } } }
+      responses:
+        '200': { description: Session ouverte (cookie dd_refresh posé), content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      tags: [Authentification]
+      summary: Connexion par e-mail et mot de passe (clients de la diaspora)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string } } } } }
+      responses:
+        '200': { description: Session ouverte, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/refresh:
+    post:
+      tags: [Authentification]
+      summary: Renouvelle le jeton d'accès à partir du cookie dd_refresh (rotation)
+      security: []
+      responses:
+        '200': { description: Nouveau jeton, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [Authentification]
+      summary: Ferme la session courante
+      security: []
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /auth/logout-all:
+    post:
+      tags: [Authentification]
+      summary: Ferme toutes les sessions du compte (téléphone perdu)
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+
+  /me:
+    get:
+      tags: [Compte]
+      summary: Mon profil
+      responses:
+        '200': { description: Profil, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Compte]
+      summary: Compléter ou modifier mon profil
+      description: Au premier enregistrement, `acceptPrivacyPolicy` doit valoir true. Modifier une pièce d'identité relance la vérification KYC.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: { type: string }
+                email: { type: [string, 'null'], format: email }
+                city: { type: string }
+                segment: { type: string, enum: [Résident, Diaspora, Touriste, Entreprise] }
+                preferredLang: { type: string, enum: [fr, en, wo] }
+                role: { type: string, enum: [renter, owner, agency, driver] }
+                idDocumentNo: { type: string }
+                driverLicenseNo: { type: string }
+                acceptPrivacyPolicy: { const: true }
+                password: { type: string, minLength: 10 }
+      responses:
+        '200': { description: Profil mis à jour, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Compte]
+      summary: Supprimer mon compte (anonymisation, droit à l'effacement)
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '409': { $ref: '#/components/responses/Error' }
+  /me/export:
+    get:
+      tags: [Compte]
+      summary: Exporter toutes mes données personnelles (droit d'accès)
+      responses:
+        '200': { description: Fichier JSON }
+  /me/vehicles:
+    get:
+      tags: [Compte]
+      summary: Mes véhicules publiés
+      responses:
+        '200': { description: Liste, content: { application/json: { schema: { $ref: '#/components/schemas/Items' } } } }
+
+  /config:
+    get:
+      tags: [Catalogue]
+      summary: Configuration publique (devise, moyens de paiement, livraisons, règles)
+      security: []
+      responses:
+        '200': { description: Configuration }
+  /geo/zones:
+    get:
+      tags: [Catalogue]
+      summary: Zones de circulation autorisées et postes frontières surveillés
+      security: []
+      responses:
+        '200': { description: Zones et frontières }
+  /vehicles:
+    get:
+      tags: [Catalogue]
+      summary: Rechercher des véhicules disponibles
+      security: []
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: Marque, modèle, quartier }
+        - { name: city, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: transmission, in: query, schema: { type: string } }
+        - { name: fuel, in: query, schema: { type: string } }
+        - { name: minSeats, in: query, schema: { type: integer } }
+        - { name: maxDailyRate, in: query, schema: { type: integer } }
+        - { name: instantBook, in: query, schema: { type: boolean } }
+        - { name: aibdDelivery, in: query, schema: { type: boolean } }
+        - { name: driverAvailable, in: query, schema: { type: boolean } }
+        - { name: startDate, in: query, schema: { type: string, format: date }, description: Avec endDate, exclut les véhicules déjà réservés }
+        - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: sort, in: query, schema: { type: string, enum: [recommended, price_asc, price_desc, rating] } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 100 } }
+        - { name: offset, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Résultats
+          content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Vehicle' } }, total: { type: integer } } } } }
+    post:
+      tags: [Catalogue]
+      summary: Publier un véhicule (propriétaire ou agence vérifié)
+      description: Le véhicule reste invisible jusqu'à l'inspection mécanique agréée.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VehicleInput' } } } }
+      responses:
+        '201': { description: Créé, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+  /vehicles/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Catalogue]
+      summary: Fiche d'un véhicule
+      security: []
+      responses:
+        '200': { description: Véhicule, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Catalogue]
+      summary: Modifier mon annonce
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VehicleInput' } } } }
+      responses:
+        '200': { description: Véhicule, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+  /vehicles/{id}/reviews:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Catalogue]
+      summary: Avis vérifiés d'un véhicule
+      security: []
+      responses:
+        '200': { description: Avis, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Review' } } } } } } }
+  /vehicles/{id}/immobilization:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [GPS]
+      summary: Immobiliser ou libérer un véhicule à distance (uniquement à l'arrêt)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [immobilized], properties: { immobilized: { type: boolean }, reason: { type: string } } } } }
+      responses:
+        '200': { description: Véhicule, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /reviews:
+    get:
+      tags: [Catalogue]
+      summary: Derniers avis vérifiés
+      security: []
+      responses:
+        '200': { description: Avis, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Review' } } } } } } }
+    post:
+      tags: [Opérations]
+      summary: Laisser un avis (locataire, après restitution, un par location)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [bookingId, rating, comment], properties: { bookingId: { type: string, format: uuid }, rating: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string } } } } }
+      responses:
+        '201': { description: Avis publié, content: { application/json: { schema: { $ref: '#/components/schemas/Review' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /bookings/quote:
+    post:
+      tags: [Réservations]
+      summary: Calculer un devis (prix toujours calculé par le serveur)
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/QuoteRequest' } } } }
+      responses:
+        '200': { description: Devis, content: { application/json: { schema: { $ref: '#/components/schemas/Quote' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /bookings:
+    get:
+      tags: [Réservations]
+      summary: Mes réservations (en tant que locataire et/ou propriétaire)
+      parameters:
+        - { name: role, in: query, schema: { type: string, enum: [renter, owner, all] } }
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Liste, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Booking' } } } } } } }
+    post:
+      tags: [Réservations]
+      summary: Réserver (instantané) ou envoyer une demande au propriétaire
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/QuoteRequest' }
+                - { type: object, required: [paymentMethod], properties: { paymentMethod: { type: string, enum: [wave, orange_money, card, bank_transfer, cash] } } }
+      responses:
+        '201': { description: Réservation créée, content: { application/json: { schema: { type: object, properties: { booking: { $ref: '#/components/schemas/Booking' }, quote: { $ref: '#/components/schemas/Quote' } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /bookings/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Réservations]
+      summary: Détail d'une réservation (participants uniquement)
+      responses:
+        '200': { description: Réservation, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /bookings/{id}/accept:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Réservations]
+      summary: Accepter une demande (propriétaire)
+      responses:
+        '200': { description: Réservation, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
+  /bookings/{id}/decline:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Réservations]
+      summary: Refuser une demande (propriétaire)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } } }
+      responses:
+        '200': { description: Réservation, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
+  /bookings/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Réservations]
+      summary: Annuler (gratuit jusqu'à 48 h avant le départ, 50 % retenus ensuite)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } } }
+      responses:
+        '200': { description: Annulée, content: { application/json: { schema: { type: object, properties: { booking: { $ref: '#/components/schemas/Booking' }, refundFcfa: { type: integer } } } } } }
+  /bookings/{id}/check-in:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Réservations]
+      summary: État des lieux de départ signé (remise des clés)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Handover' } } } }
+      responses:
+        '200': { description: Location en cours, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /bookings/{id}/check-out:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Réservations]
+      summary: État des lieux de retour signé (restitution)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Handover' } } } }
+      responses:
+        '200': { description: Véhicule restitué, content: { application/json: { schema: { type: object, properties: { booking: { $ref: '#/components/schemas/Booking' }, summary: { type: object } } } } } }
+  /bookings/{id}/payments:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Paiements]
+      summary: Historique des paiements d'une réservation
+      responses:
+        '200': { description: Paiements, content: { application/json: { schema: { $ref: '#/components/schemas/Items' } } } }
+    post:
+      tags: [Paiements]
+      summary: Lancer un paiement Wave, Orange Money, carte, virement ou espèces (idempotent)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                method: { type: string, enum: [wave, orange_money, card, bank_transfer, cash] }
+                phone: { $ref: '#/components/schemas/Phone' }
+                idempotencyKey: { type: string }
+      responses:
+        '201': { description: Demande de paiement, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentInit' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /payments/{id}/sandbox-confirm:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Paiements]
+      summary: Bac à sable uniquement — simule la validation sur le téléphone du client
+      responses:
+        '200': { description: Paiement confirmé }
+        '404': { description: Indisponible hors bac à sable }
+  /payments/{id}/confirm-cash:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Paiements]
+      summary: Confirmer un encaissement en espèces (propriétaire ou administration)
+      responses:
+        '200': { description: Paiement confirmé }
+  /payments/webhooks/{provider}:
+    parameters:
+      - { name: provider, in: path, required: true, schema: { type: string, enum: [wave, orange_money, card] } }
+    post:
+      tags: [Paiements]
+      summary: Notification d'un opérateur de paiement (signée HMAC, rejouable sans double crédit)
+      security: [{ webhookSignature: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reference, status], properties: { reference: { type: string }, status: { type: string, enum: [succeeded, failed] } } } } }
+      responses:
+        '200': { description: Reçu }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /inspections:
+    get:
+      tags: [Opérations]
+      summary: Rapports d'inspection et PV visibles par l'utilisateur
+      parameters:
+        - { name: vehicleId, in: query, schema: { type: string, format: uuid } }
+        - { name: bookingId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Rapports, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Inspection' } }, checklistItems: { type: array, items: { type: string } } } } } } }
+    post:
+      tags: [Opérations]
+      summary: Rapport de contrôle mécanique en 12 points (mécanicien agréé)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehicleId, type, mileageKm, aptitude, checklist]
+              properties:
+                vehicleId: { type: string, format: uuid }
+                type: { type: string, enum: [pre_publication, pre_rental, post_rental, post_incident] }
+                mileageKm: { type: integer }
+                fuelLevelPct: { type: integer }
+                defectsSummary: { type: string }
+                estimatedRepairFcfa: { type: integer }
+                aptitude: { type: string, enum: [APTE, APTE_AVEC_RESERVES, INAPTE_IMMOBILISE] }
+                checklist: { type: object, additionalProperties: { type: boolean } }
+                photoUrls: { type: array, items: { type: string } }
+      responses:
+        '201': { description: Rapport enregistré, content: { application/json: { schema: { $ref: '#/components/schemas/Inspection' } } } }
+  /inspections/queue:
+    get:
+      tags: [Opérations]
+      summary: Véhicules à inspecter (mécanicien agréé ou administration)
+      responses:
+        '200': { description: File de travail, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Vehicle' } }, checklistItems: { type: array, items: { type: string } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+  /disputes:
+    get:
+      tags: [Opérations]
+      summary: Mes litiges
+      responses:
+        '200': { description: Litiges, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Dispute' } } } } } } }
+    post:
+      tags: [Opérations]
+      summary: Ouvrir un litige (pendant la location ou dans les 72 h suivant la restitution)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId, category, description, claimedAmountFcfa]
+              properties:
+                bookingId: { type: string, format: uuid }
+                category: { type: string, enum: [Dégradation carrosserie, Choc mécanique, Sortie de zone / Frontière, Carburant / Kilométrage, Retard non déclaré, Autre] }
+                description: { type: string, minLength: 10 }
+                claimedAmountFcfa: { type: integer }
+      responses:
+        '201': { description: Litige ouvert, content: { application/json: { schema: { $ref: '#/components/schemas/Dispute' } } } }
+  /uploads:
+    post:
+      tags: [Opérations]
+      summary: Téléverser une photo (JPEG, PNG ou WebP, 5 Mo max., type vérifié par signature binaire)
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } } }
+      responses:
+        '201': { description: Fichier enregistré, content: { application/json: { schema: { type: object, properties: { url: { type: string, examples: ['/uploads/3f…a1.jpg'] } } } } } }
+        '415': { $ref: '#/components/responses/Error' }
+
+  /gps/vehicles:
+    get:
+      tags: [GPS]
+      summary: Positions de ma flotte (toute la flotte pour l'administration)
+      responses:
+        '200': { description: Véhicules, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Vehicle' } } } } } } }
+  /gps/alerts:
+    get:
+      tags: [GPS]
+      summary: Alertes de géorepérage
+      parameters: [{ name: includeResolved, in: query, schema: { type: boolean } }]
+      responses:
+        '200': { description: Alertes, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/GpsAlert' } } } } } } }
+  /gps/alerts/{id}/resolve:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [GPS]
+      summary: Marquer une alerte comme traitée
+      responses:
+        '200': { description: Alerte, content: { application/json: { schema: { $ref: '#/components/schemas/GpsAlert' } } } }
+  /gps/geofence-check:
+    post:
+      tags: [GPS]
+      summary: Évaluer une position (zone autorisée, distance à la frontière la plus proche)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [lat, lng], properties: { lat: { type: number }, lng: { type: number } } } } }
+      responses:
+        '200': { description: Résultat, content: { application/json: { schema: { $ref: '#/components/schemas/Geofence' } } } }
+  /telematics/positions:
+    post:
+      tags: [GPS]
+      summary: Réception d'une position envoyée par un boîtier GPS (fournisseur télématique)
+      security: [{ telematicsKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng]
+              properties:
+                plateNumber: { type: string }
+                vehicleId: { type: string, format: uuid }
+                lat: { type: number }
+                lng: { type: number }
+                speedKmh: { type: number }
+      responses:
+        '200': { description: Position traitée, content: { application/json: { schema: { type: object, properties: { geofence: { $ref: '#/components/schemas/Geofence' }, alertsRaised: { type: array, items: { type: string } } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /admin/dashboard:
+    get:
+      tags: [Administration]
+      summary: Indicateurs clés (volume d'affaires, commissions, cautions, flotte, KYC)
+      responses:
+        '200': { description: Indicateurs }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/users:
+    get:
+      tags: [Administration]
+      summary: Utilisateurs (recherche, filtre KYC et rôle)
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: kycStatus, in: query, schema: { type: string } }
+        - { name: role, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Utilisateurs, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/User' } } } } } } }
+  /admin/users/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Administration]
+      summary: Valider le KYC, suspendre, changer le rôle (tracé dans le journal d'audit)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kycStatus: { type: string, enum: [pending, in_review, verified, rejected] }
+                isBlacklisted: { type: boolean }
+                role: { type: string, enum: [renter, owner, agency, driver, mechanic, delivery_agent, admin] }
+                note: { type: string }
+      responses:
+        '200': { description: Utilisateur, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+  /admin/vehicles:
+    get:
+      tags: [Administration]
+      summary: Toute la flotte (y compris en attente d'inspection)
+      responses:
+        '200': { description: Véhicules, content: { application/json: { schema: { $ref: '#/components/schemas/Items' } } } }
+  /admin/vehicles/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete:
+      tags: [Administration]
+      summary: Retirer une annonce (refusé si des réservations sont en cours)
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '409': { $ref: '#/components/responses/Error' }
+  /admin/vehicles/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Administration]
+      summary: Forcer le statut d'inspection d'un véhicule
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [inspectionStatus], properties: { inspectionStatus: { type: string, enum: [pending, approved, conditional, suspended] } } } } }
+      responses:
+        '200': { description: Véhicule, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+  /admin/bookings:
+    get:
+      tags: [Administration]
+      summary: Toutes les réservations
+      parameters: [{ name: status, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: Réservations, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Booking' } } } } } } }
+  /admin/bookings/{id}/deposit:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Administration]
+      summary: Libérer la caution ou appliquer une retenue (hors litige)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [release, deduct, forfeit] }
+                amountFcfa: { type: integer }
+                note: { type: string }
+      responses:
+        '200': { description: Caution réglée }
+        '409': { $ref: '#/components/responses/Error' }
+  /admin/disputes:
+    get:
+      tags: [Administration]
+      summary: Tous les litiges (ouverts en premier)
+      responses:
+        '200': { description: Litiges, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Dispute' } } } } } } }
+  /admin/disputes/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Administration]
+      summary: Arbitrer un litige (fixe la retenue sur caution et clôt la réservation)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, note]
+              properties:
+                status: { type: string, enum: [mechanic_review, resolved_deducted, resolved_refunded, closed] }
+                approvedDeductionFcfa: { type: integer }
+                note: { type: string }
+      responses:
+        '200': { description: Litige, content: { application/json: { schema: { $ref: '#/components/schemas/Dispute' } } } }
+  /admin/settings:
+    get:
+      tags: [Administration]
+      summary: Paramètres de la plateforme
+      responses:
+        '200': { description: Paramètres, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+    patch:
+      tags: [Administration]
+      summary: Modifier les paramètres (commission bornée 15–20 %)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+      responses:
+        '200': { description: Paramètres, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+  /admin/notifications:
+    get:
+      tags: [Administration]
+      summary: Journal des SMS, WhatsApp et e-mails envoyés
+      responses:
+        '200': { description: Notifications, content: { application/json: { schema: { $ref: '#/components/schemas/Items' } } } }
+  /admin/audit-logs:
+    get:
+      tags: [Administration]
+      summary: Journal d'audit des actions sensibles
+      responses:
+        '200': { description: Journal, content: { application/json: { schema: { $ref: '#/components/schemas/Items' } } } }
+  /admin/jobs/release-deposits:
+    post:
+      tags: [Administration]
+      summary: Lancer les tâches planifiées (aussi exécutées toutes les 15 minutes) — expiration des demandes sans réponse sous 12 h et des réservations non payées sous 24 h, libération des cautions échues
+      responses:
+        '200':
+          description: Nombre de réservations expirées et de cautions libérées
+          content: { application/json: { schema: { type: object, properties: { expired: { type: integer }, released: { type: integer } } } } }
+  /admin/gps/simulate:
+    post:
+      tags: [Administration]
+      summary: Démonstration (DEMO_TOOLS=true) — simuler un trajet GPS
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [vehicleId, scenario], properties: { vehicleId: { type: string, format: uuid }, scenario: { type: string, enum: [border, zone_exit, overspeed, home] } } } } }
+      responses:
+        '200': { description: Position simulée traitée }
+        '404': { description: Outils de démonstration désactivés }
