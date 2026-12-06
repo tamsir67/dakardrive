@@ -72,7 +72,9 @@ npm run dev                   # http://localhost:5173
 
 ## Comptes de démonstration
 
-Connexion par numéro de téléphone : le code à 6 chiffres s'affiche à l'écran en mode démonstration.
+Chaque profil se connecte avec son **identifiant** (numéro de téléphone, ou e-mail s'il en a un) et son **mot de passe**. Mot de passe démo commun : `Dakar2026demo` (comptes créés seulement si `SEED_DEMO=true`, jamais en production). La connexion par code SMS reste possible : en mode démonstration, le code s'affiche à l'écran.
+
+Un nouvel utilisateur peut aussi **créer son compte** lui-même (onglet « Créer un compte ») : nom, téléphone confirmé par code SMS, mot de passe, profil locataire, propriétaire, agence ou chauffeur. Les profils mécanicien et administrateur ne s'obtiennent pas par inscription : un administrateur les attribue dans le back-office (Utilisateurs › rôle).
 
 | Profil | Téléphone | Ce qu'on peut tester |
 |---|---|---|
@@ -81,7 +83,8 @@ Connexion par numéro de téléphone : le code à 6 chiffres s'affiche à l'écr
 | Agence (Teranga) | 77 540 22 10 | Demandes reçues, véhicules, revenus nets, suivi GPS |
 | Propriétaire particulier | 77 600 11 22 | Publication d'un véhicule |
 | Mécanicien agréé | 78 210 44 90 | Inspection en 12 points |
-| Compte suspendu | 70 912 33 11 | Vérifier le blocage d'un compte sur liste noire |
+| Chauffeur | 76 312 09 45 | Profil chauffeur (identité en cours de vérification) |
+| Compte suspendu | 70 912 33 11 | Vérifier le blocage d'un compte sur liste noire (code SMS uniquement) |
 
 ## Qualité
 

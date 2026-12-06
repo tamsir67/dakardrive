@@ -1,5 +1,37 @@
 # Corrections apportées à DakarDrive
 
+## Version 1.2 (6 décembre 2026) : connexion par profil et inscription libre
+
+Demande : chaque profil (administrateur, locataire, propriétaire, agence, mécanicien…) se connecte avec son identifiant et son mot de passe, et un utilisateur peut créer son compte lui-même. Le zip « Dakardrive_ver0-main » renvoyé le 6 décembre est identique à celui du 28 novembre (ancienne version React + Firebase, déjà refondue) : le travail part de la version 1.1. **78 tests backend et 23 tests frontend** passent (16 + 2 nouveaux).
+
+### Ce qui manquait ou posait problème en 1.1
+
+| # | Fichier (v1.1) | Problème | Correction |
+|---|---|---|---|
+| 1 | `backend/src/routes/auth.ts` (`/auth/login`) | Connexion par mot de passe seulement avec un e-mail : un mécanicien, une agence ou un locataire sans e-mail ne pouvait se connecter que par code SMS | Identifiant = numéro de téléphone (77 123 45 67, +221…) **ou** e-mail ; l'ancien champ `email` reste accepté |
+| 2 | `backend/src/routes/auth.ts` | Aucune inscription : le compte se créait implicitement à la première connexion SMS, sans mot de passe, et le profil se complétait ensuite | Nouvelle route `POST /auth/register` : nom, téléphone confirmé par code SMS, e-mail facultatif, mot de passe, profil, consentement. Profils possibles : locataire, propriétaire, agence, chauffeur ; **admin, mécanicien et livreur refusés** (400) |
+| 3 | `backend/src/routes/auth.ts` | Pas de « mot de passe oublié » | Nouvelle route `POST /auth/password/reset` (code SMS + nouveau mot de passe) ; toutes les autres sessions sont fermées |
+| 4 | `backend/src/routes/me.ts:62` | Une session volée (téléphone déverrouillé, ordinateur partagé) suffisait à changer le mot de passe et prendre le compte | Le mot de passe actuel est exigé pour en changer (`currentPassword`, erreur `INVALID_CURRENT_PASSWORD`) |
+| 5 | `backend/src/routes/auth.ts` | Force brute sur un compte possible depuis plusieurs adresses IP (seule limite : 10 essais par IP et par 15 minutes) | Verrouillage du compte 15 minutes après 5 mots de passe erronés consécutifs (`ACCOUNT_LOCKED`) ; un code SMS valide le déverrouille |
+| 6 | `backend/src/routes/auth.ts` | Un code SMS demandé pour se connecter pouvait servir à n'importe quoi | Usage du code enregistré (`purpose` : login, register, reset) ; un code ne sert qu'à son usage |
+| 7 | `backend/src/routes/me.ts` | Mot de passe : 10 caractères suffisaient (« aaaaaaaaaa » accepté) | 10 caractères minimum avec au moins une lettre et un chiffre (même règle sur le site) |
+| 8 | `backend/seeds/demo.sql` | Comptes démo sans mot de passe | Mot de passe démo `Dakar2026demo` pour admin, locataire, agence, propriétaire, mécanicien et chauffeur (seulement si `SEED_DEMO=true`) |
+| 9 | `frontend/src/components/AuthDialog.tsx` | Fenêtre de connexion centrée sur le SMS, mot de passe « défini depuis Mon espace » | Onglets « Se connecter » (identifiant + mot de passe, liens « Mot de passe oublié ? » et « Recevoir un code par SMS ») et « Créer un compte » |
+| 10 | `frontend/src/pages/AccountPage.tsx:570` | Le bloc mot de passe n'apparaissait que pour les comptes ayant un e-mail | Toujours affiché ; demande le mot de passe actuel si le compte en a déjà un |
+
+### Base de données
+
+Nouvelle migration `backend/migrations/0003_auth_mot_de_passe.sql` (aucune migration existante modifiée) : colonnes `users.failed_login_count` et `users.locked_until`, colonne `otp_codes.purpose`. Les nouvelles routes sont décrites dans `backend/openapi.yaml`.
+
+### Tests ajoutés
+
+`backend/test/auth.test.ts` (16 tests) : connexion de chaque profil démo par téléphone et par e-mail, message identique compte existant ou non, verrouillage puis déblocage par SMS, inscription complète, refus des profils admin / mécanicien / livreur, code de connexion refusé pour l'inscription, doublons, mot de passe faible, consentement, mot de passe oublié (anciennes sessions fermées), changement de mot de passe. Frontend : onglet d'inscription (profils proposés) et règle de mot de passe.
+
+### Reste à faire
+
+- Passerelle SMS réelle (codes encore affichés à l'écran en démonstration).
+- Création directe d'un compte mécanicien par l'administrateur : aujourd'hui, la personne s'inscrit puis l'administrateur change son rôle dans le back-office.
+
 ## Version 1.1 (29 novembre 2026) : relecture de la version 1
 
 Les 72 tests de la version 1 passaient tous ; les bogues ci-dessous ont été trouvés en relisant le code ligne à ligne. Les numéros de ligne renvoient aux fichiers de la **version 1**. Chaque bogue du serveur a désormais un test de non-régression (`backend/test/corrections.test.ts`, 10 tests) : **62 tests backend et 21 tests frontend** passent.

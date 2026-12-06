@@ -36,6 +36,14 @@ describe('catalogue', () => {
 
     await userEvent.click(within(card).getByRole('button', { name: 'Réserver Toyota Land Cruiser Prado' }));
     expect(await screen.findByRole('dialog', { name: 'Connexion à DakarDrive' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Téléphone ou e-mail/)).toHaveAttribute('autocomplete', 'username');
+    expect(screen.getByLabelText(/^Mot de passe/)).toHaveAttribute('type', 'password');
+
+    // Inscription libre : profils grand public seulement, jamais administrateur ni mécanicien.
+    await userEvent.click(screen.getByRole('tab', { name: 'Créer un compte' }));
+    expect(await screen.findByRole('dialog', { name: 'Créer mon compte DakarDrive' })).toBeInTheDocument();
+    const roles = Array.from((screen.getByLabelText(/Mon profil/) as HTMLSelectElement).options).map((o) => o.value);
+    expect(roles).toEqual(['renter', 'owner', 'agency', 'driver']);
     expect(screen.getByLabelText(/Numéro de téléphone/)).toHaveAttribute('type', 'tel');
   });
 });

@@ -1,7 +1,9 @@
 -- Données de démonstration (personnes et véhicules fictifs). Chargées uniquement si SEED_DEMO=true.
 -- Idempotent : peut être rejoué sans doublon. Dates relatives à aujourd'hui pour rester crédibles.
--- Connexion démo (OTP_DEV_MODE=true : le code s'affiche à l'écran) :
+-- Connexion démo, par code SMS (OTP_DEV_MODE=true : le code s'affiche à l'écran) ou par identifiant + mot de passe :
 --   admin       +221770000001   ·   locataire  +221771234567   ·   agence  +221775402210   ·   mécanicien +221782104490
+--   propriétaire +221776001122  ·   chauffeur  +221763120945
+--   Mot de passe démo commun : Dakar2026demo (à ne JAMAIS utiliser en production : SEED_DEMO=false)
 
 INSERT INTO users (id, phone_e164, email, full_name, role, kyc_status, id_document_no, driver_license_no, city, segment, is_blacklisted, rating, consent_version, consent_at, phone_verified_at) VALUES
   ('00000000-0000-4000-8000-000000000001', '+221770000001', 'admin@dakardrive.sn', 'Administrateur DakarDrive', 'admin', 'verified', NULL, NULL, 'Dakar', 'Résident', false, 5.0, '2026-11', now(), now()),
@@ -15,6 +17,12 @@ INSERT INTO users (id, phone_e164, email, full_name, role, kyc_status, id_docume
   ('00000000-0000-4000-8000-000000000030', '+221782104490', NULL, 'Modou Faye · Garage agréé Sicap', 'mechanic', 'verified', 'CNI-1882198301190', NULL, 'Dakar', 'Résident', false, 5.0, '2026-11', now(), now()),
   ('00000000-0000-4000-8000-000000000040', '+221763120945', NULL, 'Pape Moussa Seck', 'driver', 'in_review', 'CNI-1991199004412', 'PERM-SN-B-44210', 'AIBD', 'Résident', false, 4.8, '2026-11', now(), now())
 ON CONFLICT (id) DO NOTHING;
+
+-- Mot de passe démo (empreinte scrypt de « Dakar2026demo ») ; n'écrase jamais un mot de passe déjà choisi.
+UPDATE users SET password_hash = 'scrypt$131072$8$1$u8AA5m4kLg79S9Det1M41w$yjwws7f7k9tPVdugfUyFnTdj8UdR6yjLkMDdtDxHNxU'
+WHERE id IN ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000020',
+             '00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000030', '00000000-0000-4000-8000-000000000040')
+  AND password_hash IS NULL;
 
 INSERT INTO vehicles (id, owner_id, brand, model, year, plate_number, category, city, zone, daily_rate_fcfa, deposit_fcfa, transmission, fuel, seats, daily_km_limit, instant_book, driver_available, aibd_delivery, allowed_zones, rules, image_url, inspection_status, lat, lng, speed_kmh, last_seen_at, rating, trips_count) VALUES
   ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000020', 'Toyota', 'Land Cruiser Prado TXL', 2023, 'DK-4513-AH', 'SUV 4x4', 'Dakar', 'Les Almadies / Ngor', 85000, 400000, 'Automatique', 'Diesel', 7, 250, true, true, true,

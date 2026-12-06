@@ -29,3 +29,9 @@ export const Paging = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });
+
+/** Mot de passe : 10 caractères minimum, avec au moins une lettre et un chiffre. */
+export const PasswordInput = z.string()
+  .min(10, 'Mot de passe : 10 caractères minimum')
+  .max(200, 'Mot de passe trop long')
+  .refine((s) => /\p{L}/u.test(s) && /\d/.test(s), 'Le mot de passe doit contenir au moins une lettre et un chiffre');
