@@ -1,0 +1,58 @@
+# DakarDrive sur Render (Blueprint) : https://render.com/docs/blueprint-spec
+# Dashboard Render → New → Blueprint → choisir le dépôt tamsir67/dakardrive → Apply.
+#
+#   Internet ──HTTPS──▶ dakardrive (service web Docker : API Node.js + site React, même origine)
+#                          └──▶ dakardrive-db (PostgreSQL 16, réseau privé Render)
+#
+# Instance de DÉMONSTRATION sur l'offre gratuite : données fictives, codes SMS affichés à l'écran,
+# paiements Wave / Orange Money simulés. Guide et limites : DEPLOIEMENT-RENDER.md.
+# Aucun secret dans ce fichier : Render génère JWT_SECRET, PAYMENT_WEBHOOK_SECRET et TELEMATICS_API_KEY.
+
+databases:
+  - name: dakardrive-db
+    plan: free
+    region: frankfurt          # région la plus proche de Dakar
+    postgresMajorVersion: "16"
+    databaseName: dakardrive
+    user: dakardrive
+    ipAllowList: []            # accès uniquement depuis le réseau privé Render
+
+services:
+  - type: web
+    name: dakardrive
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: true           # redéploiement à chaque fusion sur main
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dakardrive-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: TELEMATICS_API_KEY
+        generateValue: true
+      # Un seul relais devant l'API : le répartiteur de charge de Render (vraie adresse IP du client).
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: MIGRATE_ON_START
+        value: "true"
+      # ─── Mode démonstration (passer à false avant d'accueillir de vrais clients) ───
+      - key: DEMO_INSTANCE
+        value: "true"
+      - key: OTP_DEV_MODE
+        value: "true"
+      - key: PAYMENTS_SANDBOX
+        value: "true"
+      - key: DEMO_TOOLS
+        value: "true"
+      - key: SEED_DEMO
+        value: "true"
+      # Facultatif, à ajouter ensuite dans Environment : VITE_GOOGLE_MAPS_API_KEY et VITE_GOOGLE_MAPS_MAP_ID
+      # (sans clé, la carte GPS affiche une vue de repli ; redéployer après l'ajout).

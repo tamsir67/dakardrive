@@ -1,0 +1,14 @@
+# Contexte de Dockerfile.render (racine du dépôt)
+**/node_modules
+**/dist
+**/coverage
+**/uploads
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+.git
+.github
+docs
+deploy
+backups

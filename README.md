@@ -25,7 +25,8 @@ dakardrive/
 ├── docker-compose.local.yml  surcouche pour l'essai sur ordinateur
 ├── deploy/             Caddyfile (HTTPS) et script de sauvegarde
 ├── scripts/            génération des secrets (.env)
-├── DEPLOIEMENT.md      guide de mise en ligne pas à pas
+├── DEPLOIEMENT.md      guide de mise en ligne pas à pas (VPS)
+├── DEPLOIEMENT-RENDER.md  mise en ligne sur Render (render.yaml, offre gratuite)
 ├── CORRECTIONS.md      liste des erreurs corrigées par rapport à la version 0
 └── .github/workflows/  intégration continue
 ```
@@ -49,6 +50,8 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
 - Documentation interactive de l'API : http://localhost:4000/api/docs
 
 Ce mode est une **démonstration** : les codes SMS s'affichent à l'écran, les paiements Wave et Orange Money sont simulés et des comptes fictifs sont créés.
+
+**Démonstration en ligne sur Render** : [`DEPLOIEMENT-RENDER.md`](DEPLOIEMENT-RENDER.md) (Blueprint `render.yaml`, un seul service, offre gratuite).
 
 **Mise en ligne sur un serveur avec HTTPS** : suivez le guide pas à pas [`DEPLOIEMENT.md`](DEPLOIEMENT.md) (`docker-compose.yml` seul : Caddy + certificat Let's Encrypt automatique, PostgreSQL non exposé, sauvegarde quotidienne).
 

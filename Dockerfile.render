@@ -1,0 +1,37 @@
+# DakarDrive sur Render : un seul service web (API + site) pour garder une seule origine.
+# Le site React est compilé puis servi par l'API (FRONTEND_DIR) ; le cookie de session SameSite=Strict
+# fonctionne donc sans CORS, et l'offre gratuite de Render suffit (un seul service à réveiller).
+# Contexte de construction : racine du dépôt. Voir render.yaml et DEPLOIEMENT-RENDER.md.
+
+FROM node:22-alpine AS site
+WORKDIR /site
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# Clés Google Maps facultatives : Render transmet les variables d'environnement du service comme arguments de build.
+ARG VITE_GOOGLE_MAPS_API_KEY=""
+ARG VITE_GOOGLE_MAPS_MAP_ID=""
+ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY VITE_GOOGLE_MAPS_MAP_ID=$VITE_GOOGLE_MAPS_MAP_ID
+RUN npm run build
+
+FROM node:22-alpine AS api
+WORKDIR /app
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci
+COPY backend/tsconfig.json backend/tsconfig.build.json ./
+COPY backend/src ./src
+RUN npm run build && npm prune --omit=dev
+
+FROM node:22-alpine
+ENV NODE_ENV=production PORT=10000 TZ=Africa/Dakar FRONTEND_DIR=/app/public UPLOAD_DIR=/app/uploads
+WORKDIR /app
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
+COPY --from=api /app/node_modules ./node_modules
+COPY --from=api /app/dist ./dist
+COPY backend/package.json backend/openapi.yaml ./
+COPY backend/migrations ./migrations
+COPY backend/seeds ./seeds
+COPY --from=site /site/dist ./public
+USER node
+EXPOSE 10000
+CMD ["node", "dist/server.js"]
