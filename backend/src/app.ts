@@ -20,6 +20,7 @@ import paymentRoutes from './routes/payments.ts';
 import operationsRoutes, { uploadsStatic } from './routes/operations.ts';
 import gpsRoutes from './routes/gps.ts';
 import adminRoutes from './routes/admin.ts';
+import { isBackendPath, registerFrontend } from './lib/frontend.ts';
 
 declare module 'fastify' {
   interface FastifyRequest { rawBody?: string }
@@ -83,7 +84,16 @@ export async function buildApp(): Promise<FastifyInstance> {
     return reply.status(500).send({ error: { code: 'INTERNAL', message: 'Erreur interne. Réessayez dans quelques instants.' } });
   });
 
-  app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Route inconnue' } }));
+  // Site compilé servi par l'API (hébergement en un seul service, ex. Render) : toute route inconnue hors API renvoie index.html.
+  const frontend = config.frontendDir ? await registerFrontend(app, config.frontendDir) : undefined;
+
+  app.setNotFoundHandler((req, reply) => {
+    const url = req.url.split('?')[0] ?? req.url;
+    if (frontend && (req.method === 'GET' || req.method === 'HEAD') && !isBackendPath(url) && !path.extname(url)) {
+      return frontend.sendIndex(reply);
+    }
+    return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Route inconnue' } });
+  });
 
   app.get(`${API_PREFIX}/health`, async (_req, reply) => {
     try {

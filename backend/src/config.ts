@@ -33,7 +33,8 @@ export const config = {
   accessTokenTtlSec: 15 * 60,
   refreshTokenTtlDays: 30,
   /** Origines autorisées (CORS + vérification Origin sur les routes à cookie). */
-  corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:5173').split(',').map((s) => s.trim()).filter(Boolean),
+  // Sur Render, l'adresse publique du service (RENDER_EXTERNAL_URL) sert d'origine par défaut.
+  corsOrigins: (env.CORS_ORIGINS ?? env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173').split(',').map((s) => s.trim()).filter(Boolean),
   /** Développement : le code OTP est renvoyé dans la réponse (aucun SMS envoyé). Interdit en production. */
   otpDevMode: bool(env.OTP_DEV_MODE, !isProd),
   /** Bac à sable paiements : Wave / Orange Money simulés, validation manuelle possible. */
@@ -45,6 +46,13 @@ export const config = {
   migrationsDir: env.MIGRATIONS_DIR ?? path.resolve(import.meta.dirname, '../migrations'),
   seedsDir: env.SEEDS_DIR ?? path.resolve(import.meta.dirname, '../seeds'),
   uploadDir: env.UPLOAD_DIR ?? path.resolve(import.meta.dirname, '../uploads'),
+  /** Dossier du site compilé (frontend/dist) servi par l'API elle-même : hébergement en un seul service (Render). */
+  frontendDir: env.FRONTEND_DIR || undefined,
+  /**
+   * Instance de démonstration publique (données fictives) : autorise OTP_DEV_MODE en production, faute de passerelle SMS.
+   * À ne jamais activer sur une instance avec de vrais clients.
+   */
+  demoInstance: bool(env.DEMO_INSTANCE, false),
   migrateOnStart: bool(env.MIGRATE_ON_START, true),
   seedDemo: bool(env.SEED_DEMO, false),
   rateLimitMax: Number(env.RATE_LIMIT_MAX ?? (isTest ? 10_000 : 300)),
@@ -52,4 +60,6 @@ export const config = {
   privacyPolicyVersion: '2026-11',
 };
 
-if (isProd && config.otpDevMode) throw new Error('OTP_DEV_MODE=true est interdit en production');
+if (isProd && config.otpDevMode && !config.demoInstance) {
+  throw new Error('OTP_DEV_MODE=true est interdit en production (sauf instance de démonstration : DEMO_INSTANCE=true)');
+}
