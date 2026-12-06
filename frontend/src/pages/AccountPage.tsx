@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarDays, CarFront, ClipboardCheck, Download, Plus, Trash2, UserRound } from 'lucide-react';
-import { ProfileForm } from '../components/AuthDialog';
+import { passwordProblem, ProfileForm } from '../components/AuthDialog';
 import { HandoverDialog, uploadImage, type CheckoutSummary } from '../components/HandoverDialog';
 import { PaymentPanel } from '../components/PaymentPanel';
 import { Alert, Badge, Dialog, EmptyState, Field, Spinner, useAsync } from '../components/ui';
@@ -529,6 +529,7 @@ function InspectionForm({ vehicle, items, onClose, onDone }: { vehicle: Vehicle;
 function ProfileTab() {
   const { user, setUser, navigate, signOut } = useApp();
   const [password, setPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [pwMsg, setPwMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -537,7 +538,13 @@ function ProfileTab() {
 
   const savePassword = async (e: FormEvent) => {
     e.preventDefault(); setPwMsg(null);
-    try { setUser(await api.patch('/me', { password })); setPassword(''); setPwMsg({ tone: 'success', text: 'Mot de passe enregistré : vous pouvez aussi vous connecter par e-mail.' }); }
+    const problem = passwordProblem(password);
+    if (problem) { setPwMsg({ tone: 'error', text: problem }); return; }
+    try {
+      setUser(await api.patch('/me', { password, ...(user.hasPassword ? { currentPassword } : {}) }));
+      setPassword(''); setCurrentPassword('');
+      setPwMsg({ tone: 'success', text: 'Mot de passe enregistré : connectez-vous avec votre numéro de téléphone (ou votre e-mail) et ce mot de passe.' });
+    }
     catch (err) { setPwMsg({ tone: 'error', text: errorMessage(err) }); }
   };
 
@@ -567,18 +574,21 @@ function ProfileTab() {
         <ProfileForm user={user} compact onSaved={setUser} onPrivacy={() => navigate('legal', 'confidentialite')} />
       </section>
       <div className="space-y-6">
-        {user.email && (
-          <section aria-labelledby="pw-title" className="card p-5">
-            <h2 id="pw-title" className="text-lg font-bold">{user.hasPassword ? 'Changer le mot de passe' : 'Connexion par e-mail'}</h2>
-            <form onSubmit={savePassword} className="mt-3 space-y-3">
-              {pwMsg && <Alert tone={pwMsg.tone}>{pwMsg.text}</Alert>}
-              <Field label="Nouveau mot de passe" hint="10 caractères minimum.">
-                {(p) => <input {...p} type="password" autoComplete="new-password" minLength={10} className="input" value={password} onChange={(e) => setPassword(e.target.value)} />}
+        <section aria-labelledby="pw-title" className="card p-5">
+          <h2 id="pw-title" className="text-lg font-bold">{user.hasPassword ? 'Changer le mot de passe' : 'Choisir un mot de passe'}</h2>
+          <form onSubmit={savePassword} className="mt-3 space-y-3">
+            {pwMsg && <Alert tone={pwMsg.tone}>{pwMsg.text}</Alert>}
+            {user.hasPassword && (
+              <Field label="Mot de passe actuel" required>
+                {(p) => <input {...p} type="password" autoComplete="current-password" className="input" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />}
               </Field>
-              <button type="submit" className="btn-secondary" disabled={password.length < 10}>Enregistrer</button>
-            </form>
-          </section>
-        )}
+            )}
+            <Field label="Nouveau mot de passe" hint="10 caractères minimum, avec au moins une lettre et un chiffre.">
+              {(p) => <input {...p} type="password" autoComplete="new-password" minLength={10} className="input" value={password} onChange={(e) => setPassword(e.target.value)} />}
+            </Field>
+            <button type="submit" className="btn-secondary" disabled={password.length < 10 || (user.hasPassword && !currentPassword)}>Enregistrer</button>
+          </form>
+        </section>
         <section aria-labelledby="data-title" className="card space-y-3 p-5">
           <h2 id="data-title" className="text-lg font-bold">Mes données personnelles</h2>
           <p className="text-sm text-slate-600">Conformément à la loi n° 2008-12, vous pouvez obtenir une copie de vos données ou demander leur suppression. Réclamations : Commission de protection des données personnelles (CDP).</p>

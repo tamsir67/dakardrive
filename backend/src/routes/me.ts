@@ -5,9 +5,9 @@ import { pool, tx } from '../db/pool.ts';
 import { activeUser, currentUser, SELF_SERVICE_ROLES } from '../lib/auth.ts';
 import { AppError, forbidden } from '../lib/errors.ts';
 import { toUser } from '../lib/mappers.ts';
-import { hashPassword } from '../lib/password.ts';
+import { hashPassword, verifyPassword } from '../lib/password.ts';
 import { audit, notify } from '../lib/support.ts';
-import { SENEGAL_CITIES, Text } from '../lib/validation.ts';
+import { PasswordInput, SENEGAL_CITIES, Text } from '../lib/validation.ts';
 import { REFRESH_COOKIE, SESSION_HINT_COOKIE } from './auth.ts';
 
 const ProfilePatch = z.object({
@@ -21,7 +21,9 @@ const ProfilePatch = z.object({
   driverLicenseNo: Text(64, 5).optional(),
   /** Acceptation de la politique de confidentialité (loi n° 2008-12 sur les données personnelles). */
   acceptPrivacyPolicy: z.literal(true).optional(),
-  password: z.string().min(10, 'Au moins 10 caractères').max(200).optional(),
+  password: PasswordInput.optional(),
+  /** Obligatoire pour changer un mot de passe existant (une session volée ne suffit pas à prendre le compte). */
+  currentPassword: z.string().max(200).optional(),
 }).strict();
 
 export default async function meRoutes(app: FastifyInstance) {
@@ -59,7 +61,12 @@ export default async function meRoutes(app: FastifyInstance) {
     // (correctif : un utilisateur refusé qui renvoyait des pièces corrigées restait bloqué en « refusé »).
     if (kycChanged) set('kyc_status', 'in_review');
     if (p.acceptPrivacyPolicy) { set('consent_version', config.privacyPolicyVersion); sets.push('consent_at = now()'); }
-    if (p.password) set('password_hash', await hashPassword(p.password));
+    if (p.password) {
+      if (current.password_hash && !(await verifyPassword(p.currentPassword ?? '', current.password_hash))) {
+        throw new AppError('INVALID_CURRENT_PASSWORD', 'Mot de passe actuel incorrect', 403);
+      }
+      set('password_hash', await hashPassword(p.password));
+    }
     if (!sets.length) throw new AppError('NOTHING_TO_UPDATE', 'Aucune modification', 400);
 
     const row = (await pool.query(`UPDATE users SET ${sets.join(', ')}, updated_at = now() WHERE id = $${values.length + 1} RETURNING *`, [...values, u.id])).rows[0];

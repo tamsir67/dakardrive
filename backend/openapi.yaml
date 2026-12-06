@@ -321,7 +321,18 @@ paths:
       security: []
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [phone], properties: { phone: { $ref: '#/components/schemas/Phone' } } } } }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { $ref: '#/components/schemas/Phone' }
+                purpose:
+                  type: string
+                  enum: [login, register, reset]
+                  default: login
+                  description: "Usage du code : connexion (`/auth/otp/verify`), inscription (`/auth/register`) ou mot de passe oublié (`/auth/password/reset`). Un code ne sert qu'à son usage."
       responses:
         '202': { description: Code envoyé, content: { application/json: { schema: { type: object, properties: { expiresIn: { type: integer }, devCode: { type: string } } } } } }
         '429': { $ref: '#/components/responses/Error' }
@@ -337,17 +348,83 @@ paths:
         '200': { description: Session ouverte (cookie dd_refresh posé), content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
         '401': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /auth/login:
+  /auth/register:
     post:
       tags: [Authentification]
-      summary: Connexion par e-mail et mot de passe (clients de la diaspora)
+      summary: Inscription libre (numéro confirmé par code SMS, mot de passe choisi)
+      description: |
+        Demander d'abord un code avec `POST /auth/otp/request` et `purpose: register`.
+        Profils possibles : renter, owner, agency, driver. Les profils admin, mechanic et delivery_agent sont attribués par un administrateur
+        (toute autre valeur est refusée avec 400).
       security: []
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string } } } } }
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fullName, phone, code, password, acceptPrivacyPolicy]
+              properties:
+                fullName: { type: string, minLength: 2, maxLength: 120 }
+                phone: { $ref: '#/components/schemas/Phone' }
+                code: { type: string, pattern: '^\d{6}$' }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 200, description: Au moins une lettre et un chiffre }
+                role: { type: string, enum: [renter, owner, agency, driver], default: renter }
+                city: { type: string, enum: [Dakar, AIBD, Saly, Petite Côte, Thiès, Saint-Louis], default: Dakar }
+                segment: { type: string, enum: [Résident, Diaspora, Touriste, Entreprise], default: Résident }
+                acceptPrivacyPolicy: { type: boolean, const: true }
+      responses:
+        '201': { description: Compte créé et session ouverte (cookie dd_refresh posé), content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { description: Numéro (PHONE_TAKEN) ou e-mail (EMAIL_TAKEN) déjà utilisé, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      tags: [Authentification]
+      summary: Connexion par identifiant (téléphone ou e-mail) et mot de passe, pour tous les profils
+      description: Après 5 mots de passe erronés consécutifs, le compte est verrouillé 15 minutes (ACCOUNT_LOCKED, 429) ; la connexion par code SMS reste possible.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                identifier: { type: string, description: 'Numéro (77 123 45 67, +221…) ou adresse e-mail' }
+                email: { type: string, format: email, deprecated: true, description: Ancien champ, équivalent à identifier }
+                password: { type: string }
       responses:
         '200': { description: Session ouverte, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
         '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/password/reset:
+    post:
+      tags: [Authentification]
+      summary: Mot de passe oublié (code SMS « reset » + nouveau mot de passe)
+      description: Toutes les sessions existantes du compte sont fermées, puis une nouvelle session est ouverte.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone, code, password]
+              properties:
+                phone: { $ref: '#/components/schemas/Phone' }
+                code: { type: string, pattern: '^\d{6}$' }
+                password: { type: string, minLength: 10, maxLength: 200 }
+      responses:
+        '200': { description: Mot de passe changé et session ouverte, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /auth/refresh:
     post:
       tags: [Authentification]
@@ -398,7 +475,8 @@ paths:
                 idDocumentNo: { type: string }
                 driverLicenseNo: { type: string }
                 acceptPrivacyPolicy: { const: true }
-                password: { type: string, minLength: 10 }
+                password: { type: string, minLength: 10, description: Au moins une lettre et un chiffre }
+                currentPassword: { type: string, description: Obligatoire si le compte a déjà un mot de passe }
       responses:
         '200': { description: Profil mis à jour, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
         '400': { $ref: '#/components/responses/Error' }

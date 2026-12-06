@@ -4,7 +4,10 @@ Ce document décrit ce que le code fait réellement. Les valeurs marquées « r�
 
 ## Comptes et identité
 
-- Connexion par code SMS à 6 chiffres (5 minutes de validité, 5 essais, 3 demandes par 15 minutes et par numéro). Connexion par e-mail et mot de passe possible une fois le mot de passe défini.
+- Connexion par identifiant (numéro de téléphone ou e-mail) et mot de passe, pour tous les profils. Après 5 mots de passe erronés consécutifs, le compte est verrouillé 15 minutes (la connexion par code SMS reste possible et le déverrouille). Même message d'erreur que le compte existe ou non.
+- Mot de passe : 10 caractères minimum, au moins une lettre et un chiffre, stocké en empreinte scrypt. Le changer depuis « Mon espace » exige le mot de passe actuel ; « Mot de passe oublié » passe par un code SMS et ferme toutes les sessions ouvertes.
+- Connexion par code SMS à 6 chiffres (5 minutes de validité, 5 essais, 3 demandes par 15 minutes et par numéro). Chaque code ne sert qu'à son usage : connexion, inscription ou mot de passe oublié.
+- Inscription libre : nom, téléphone confirmé par code SMS, e-mail facultatif, mot de passe et profil (locataire, propriétaire, agence ou chauffeur). Un numéro ou un e-mail déjà utilisé est refusé.
 - Numéros acceptés : sénégalais (70, 75, 76, 77, 78, 33, normalisés en +221) et internationaux pour la diaspora.
 - Création du compte : acceptation obligatoire de la politique de confidentialité, version enregistrée (loi n° 2008-12).
 - Réservation possible seulement avec une identité vérifiée par l'équipe DakarDrive (réglable). Toute modification des pièces relance la vérification, y compris après un refus.
