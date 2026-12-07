@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CalendarDays, Mail, Menu, Phone, Radar, Search, ShieldCheck, UserRound, X } from 'lucide-react';
 import { pathOf, useApp, type Route } from '../lib/app-context';
 import { LANGUAGES } from '../lib/i18n';
+import { SocialLinks } from './SocialLinks';
 
 /** Coordonnées publiques de l'entreprise (modifiables ici, à un seul endroit). */
 export const COMPANY = {
@@ -138,6 +139,7 @@ export function Footer() {
           <p className="flex flex-wrap gap-2 text-xs font-semibold text-slate-200">
             {['Wave', 'Orange Money', 'Visa · Mastercard'].map((m) => <span key={m} className="rounded-full border border-white/20 px-3 py-1">{m}</span>)}
           </p>
+          <SocialLinks title={t.footer.social} />
         </div>
         <div className="space-y-1">
           <h2 className="eyebrow mb-2 text-slate-400">{t.footer.contact}</h2>
