@@ -4,7 +4,10 @@
  * Les numéros internationaux de la diaspora (+33, +1, +39…) sont acceptés.
  */
 export function normalizePhone(input: string): string | null {
-  const raw = input.replace(/[\s.\-()]/g, '');
+  // Correctif : un numéro copié-collé (contacts, WhatsApp) contient souvent des caractères invisibles
+  // (marques de direction U+200E, U+202A…, espaces insécables) : on ne garde que les chiffres et le « + » initial.
+  const trimmed = input.normalize('NFKC').replace(/[^\d+]/g, '');
+  const raw = trimmed.startsWith('+') ? `+${trimmed.slice(1).replace(/\+/g, '')}` : trimmed.replace(/\+/g, '');
   let digits: string;
   if (raw.startsWith('+')) digits = raw.slice(1);
   else if (raw.startsWith('00')) digits = raw.slice(2);

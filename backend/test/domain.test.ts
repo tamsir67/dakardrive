@@ -97,6 +97,8 @@ describe('Téléphones sénégalais', () => {
   it('normalise les formats courants vers +221', () => {
     assert.equal(normalizePhone('77 123 45 67'), '+221771234567');
     assert.equal(normalizePhone('+221 76-312-09-45'), '+221763120945');
+    assert.equal(normalizePhone('\u202A773339565\u202C'), '+221773339565');
+    assert.equal(normalizePhone('\u200E+221\u00A077 333 95 65'), '+221773339565');
     assert.equal(normalizePhone('00221 33 820 00 00'), '+221338200000');
     assert.equal(normalizePhone('+33 6 42 88 19 20'), '+33642881920'); // diaspora
   });

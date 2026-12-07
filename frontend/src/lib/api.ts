@@ -62,6 +62,14 @@ export async function refreshSession(): Promise<boolean> {
 
 type Body = Record<string, unknown> | FormData | undefined;
 
+/**
+ * Lectures (GET) relancées automatiquement sur 502/503/504 : l'hébergeur (Render) renvoie ces codes
+ * pendant un redéploiement ou le réveil d'un service en veille. Les écritures ne sont jamais rejouées.
+ */
+export const retryPolicy = { delaysMs: [1500, 3000, 6000] };
+const RETRYABLE = new Set([502, 503, 504]);
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function request<T>(method: string, path: string, body?: Body, retry = true): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -70,10 +78,15 @@ export async function request<T>(method: string, path: string, body?: Body, retr
   else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
 
   let res: Response;
-  try {
-    res = await fetch(`${BASE}${path}`, { method, headers, body: payload, credentials: 'include' });
-  } catch {
-    throw new ApiError(0, 'NETWORK', 'Connexion impossible. Vérifiez votre réseau (4G/Wi-Fi) puis réessayez.');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`${BASE}${path}`, { method, headers, body: payload, credentials: 'include' });
+    } catch {
+      throw new ApiError(0, 'NETWORK', 'Connexion impossible. Vérifiez votre réseau (4G/Wi-Fi) puis réessayez.');
+    }
+    const delay = retryPolicy.delaysMs[attempt];
+    if (method !== 'GET' || !RETRYABLE.has(res.status) || delay === undefined) break;
+    await wait(delay);
   }
   if (res.status === 401 && retry && accessToken !== null && !path.startsWith('/auth/')) {
     if (await refreshSession()) return request<T>(method, path, body, false);
@@ -104,5 +117,7 @@ export function errorMessage(e: unknown): string {
     return first && e.code === 'VALIDATION' ? `${e.message} : ${first.message}` : e.message;
   }
   if (e instanceof UserError) return e.message;
+  // Erreur imprévue côté navigateur : détail dans la console pour le diagnostic.
+  console.error(e);
   return 'Une erreur inattendue est survenue. Réessayez.';
 }
