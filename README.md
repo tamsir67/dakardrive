@@ -12,7 +12,7 @@ dakardrive/
 │   ├── src/            routes, règles métier (domain/), sécurité (lib/)
 │   ├── migrations/     schéma SQL versionné
 │   ├── seeds/          données de démonstration (fictives)
-│   ├── test/           62 tests (unitaires et API sur une vraie base)
+│   ├── test/           84 tests (unitaires et API sur une vraie base)
 │   ├── openapi.yaml    contrat de l'API (OpenAPI 3.1), servi sur /api/docs
 │   └── Dockerfile
 ├── frontend/           Site web : React 19, Vite 8, Tailwind CSS 4, TypeScript
@@ -21,6 +21,8 @@ dakardrive/
 │   ├── nginx.conf      service statique + en-têtes de sécurité (CSP…)
 │   └── Dockerfile
 ├── docs/               règles métier, modèles juridiques, spécification cible
+├── render.yaml         Blueprint Render (base PostgreSQL + service web unique)
+├── Dockerfile.render   image Render : site compilé et servi par l'API
 ├── docker-compose.yml  pile de production (HTTPS Caddy + site + API + base + sauvegardes)
 ├── docker-compose.local.yml  surcouche pour l'essai sur ordinateur
 ├── deploy/             Caddyfile (HTTPS) et script de sauvegarde
@@ -51,9 +53,19 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
 
 Ce mode est une **démonstration** : les codes SMS s'affichent à l'écran, les paiements Wave et Orange Money sont simulés et des comptes fictifs sont créés.
 
-**Démonstration en ligne sur Render** : [`DEPLOIEMENT-RENDER.md`](DEPLOIEMENT-RENDER.md) (Blueprint `render.yaml`, un seul service, offre gratuite).
 
 **Mise en ligne sur un serveur avec HTTPS** : suivez le guide pas à pas [`DEPLOIEMENT.md`](DEPLOIEMENT.md) (`docker-compose.yml` seul : Caddy + certificat Let's Encrypt automatique, PostgreSQL non exposé, sauvegarde quotidienne).
+
+## Démonstration en ligne sur Render
+
+DakarDrive est publié sur [Render](https://render.com) à partir de la branche `main` : chaque fusion redéploie automatiquement le site (5 à 10 minutes).
+
+- **Blueprint** [`render.yaml`](render.yaml) : une base PostgreSQL 16 (Francfort, réseau privé) et **un seul service web** construit par [`Dockerfile.render`](Dockerfile.render). L'API sert aussi le site compilé (`FRONTEND_DIR`) : une seule adresse, cookie de session sans CORS.
+- Secrets générés par Render (rien dans le dépôt) ; migrations et données de démonstration appliquées au démarrage.
+- Mode démonstration (`DEMO_INSTANCE=true`) : codes SMS affichés à l'écran, paiements simulés, comptes fictifs.
+- Limites de l'offre gratuite : mise en veille après 15 minutes (environ 1 minute pour se réveiller), base gratuite supprimée 30 jours après sa création, photos téléversées perdues à chaque redémarrage.
+
+Guide pas à pas, vérifications et passage en production : [`DEPLOIEMENT-RENDER.md`](DEPLOIEMENT-RENDER.md).
 
 ## Démarrage en développement (sans Docker)
 
@@ -79,7 +91,7 @@ Chaque profil se connecte avec son **identifiant** (numéro de téléphone, ou e
 
 Le catalogue de démonstration compte **24 véhicules** (citadines dès 17 000 FCFA/jour, berlines, SUV, vans, utilitaires, jusqu'au Land Cruiser 300 à 140 000 FCFA/jour) répartis à Dakar, à l'AIBD, à Saly, sur la Petite Côte, à Thiès et à Saint-Louis, chez 4 particuliers et 5 agences. `backend/seeds/demo.sql` est rejoué à chaque démarrage quand `SEED_DEMO=true` : il ajoute ce qui manque sans rien dupliquer ni écraser.
 
-Un nouvel utilisateur peut aussi **créer son compte** lui-même (onglet « Créer un compte ») : nom, téléphone confirmé par code SMS, mot de passe, profil locataire, propriétaire, agence ou chauffeur. Les profils mécanicien et administrateur ne s'obtiennent pas par inscription : un administrateur les attribue dans le back-office (Utilisateurs › rôle).
+Un nouvel utilisateur peut aussi **créer son compte** lui-même (onglet « Créer un compte ») : nom, téléphone confirmé par code SMS (un numéro copié-collé depuis les contacts ou WhatsApp est accepté), mot de passe, profil locataire, propriétaire, agence ou chauffeur. Les profils mécanicien et administrateur ne s'obtiennent pas par inscription : un administrateur les attribue dans le back-office (Utilisateurs › rôle).
 
 | Profil | Téléphone | Ce qu'on peut tester |
 |---|---|---|
@@ -103,7 +115,7 @@ La CI GitHub (`.github/workflows/ci.yml`) exécute ces contrôles à chaque modi
 ## Mise en production : points obligatoires
 
 1. `NODE_ENV=production`, secrets forts (`JWT_SECRET` de 32 caractères minimum), `OTP_DEV_MODE=false`, `PAYMENTS_SANDBOX=false`, `DEMO_TOOLS=false`, `SEED_DEMO=false`. L'API refuse de démarrer si un secret manque ou si le mode SMS de démonstration est activé en production.
-2. HTTPS obligatoire (fourni par Caddy dans `docker-compose.yml`, le cookie de session est alors marqué `Secure`) et `CORS_ORIGINS` limité au domaine public.
+2. HTTPS obligatoire (fourni par Caddy dans `docker-compose.yml` ou par Render, le cookie de session est alors marqué `Secure`) et `CORS_ORIGINS` limité au domaine public.
 3. **À brancher avant le lancement** (non inclus) : passerelle SMS réelle (ex. Orange SMS API) pour l'envoi des codes, contrats marchands Wave Business et Orange Money (URL de notification signée vers `POST /api/v1/payments/webhooks/{provider}`), boîtiers GPS (envoi des positions vers `POST /api/v1/telematics/positions` avec `X-Api-Key`).
 4. Faire valider les textes de `docs/legal/` par un avocat inscrit au Barreau du Sénégal et déclarer les traitements à la CDP.
 5. Faire relire les traductions wolof par un locuteur natif.

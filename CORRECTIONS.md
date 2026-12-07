@@ -1,5 +1,15 @@
 # Corrections apportées à DakarDrive
 
+## Version 1.2.1 (7 décembre 2026) : mise en ligne sur Render
+
+**84 tests backend et 26 tests frontend** passent.
+
+| # | Fichier | Problème | Correction |
+|---|---|---|---|
+| 1 | — | Aucune configuration pour Render : le `docker-compose.yml` vise un VPS avec Caddy | `render.yaml` (base PostgreSQL 16 gratuite + un seul service web), `Dockerfile.render`, l'API sert le site compilé (`FRONTEND_DIR`), guide `DEPLOIEMENT-RENDER.md` |
+| 2 | `backend/src/config.ts` | En production, les codes SMS ne pouvaient pas s'afficher : impossible de s'inscrire sur une démonstration sans passerelle SMS | `DEMO_INSTANCE=true` autorise `OTP_DEV_MODE` en production (instance de démonstration uniquement) |
+| 3 | `frontend/src/lib/phone.ts`, `backend/src/lib/phone.ts` | Un numéro **copié-collé** (contacts, WhatsApp) contient des caractères invisibles : l'inscription affichait « Une erreur inattendue est survenue » sans contacter le serveur | Seuls les chiffres et le « + » initial sont gardés ; numéro invalide = message clair (`UserError`) ; erreurs imprévues détaillées dans la console |
+
 ## Version 1.2 (6 décembre 2026) : connexion par profil et inscription libre
 
 Demande : chaque profil (administrateur, locataire, propriétaire, agence, mécanicien…) se connecte avec son identifiant et son mot de passe, et un utilisateur peut créer son compte lui-même. Le zip « Dakardrive_ver0-main » renvoyé le 6 décembre est identique à celui du 28 novembre (ancienne version React + Firebase, déjà refondue) : le travail part de la version 1.1. **78 tests backend et 23 tests frontend** passent (16 + 2 nouveaux).
