@@ -72,7 +72,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ─── Catalogue étoffé (v1.3) : 18 véhicules de plus (24 au total), les 6 villes, de 17 000 à 140 000 FCFA/jour ───
 -- Idempotent : ON CONFLICT DO NOTHING (identifiant ou plaque déjà présents = ligne ignorée), rejoué sans risque à chaque démarrage.
--- Photos : réutilisées uniquement pour le même modèle ; sinon photo neutre (image_url NULL), le propriétaire ajoute la sienne.
+-- Photos : réutilisées uniquement pour le même modèle ; sinon illustration du modèle (voir « Visuels du catalogue » plus bas).
 -- Ces propriétaires n'ont pas de mot de passe démo : on s'y connecte par code SMS (affiché à l'écran en mode démo).
 INSERT INTO users (id, phone_e164, email, full_name, role, kyc_status, id_document_no, driver_license_no, city, segment, is_blacklisted, rating, consent_version, consent_at, phone_verified_at) VALUES
   ('00000000-0000-4000-8000-000000000025', '+221776009900', NULL, 'Seynabou Mbaye · Thiès Location', 'agency', 'verified', 'CNI-1834198600127', NULL, 'Thiès', 'Entreprise', false, 4.7, '2026-11', now(), now()),
@@ -126,3 +126,27 @@ INSERT INTO vehicles (id, owner_id, brand, model, year, plate_number, category, 
   ('10000000-0000-4000-8000-000000000024', '00000000-0000-4000-8000-000000000026', 'Hyundai', 'Accent', 2022, 'SL-2048-ND', 'Berline', 'Saint-Louis', 'Sor / Gare routière', 24000, 120000, 'Manuelle', 'Essence', 5, 200, true, false, false,
    'Saint-Louis, Louga, Dakar, Thiès', 'Non-fumeur. Retour avec le même niveau de carburant.', NULL, 'approved', 16.0180, -16.4900, 0, now(), 4.7, 16)
 ON CONFLICT DO NOTHING;
+
+-- ─── Visuels du catalogue : illustration par modèle (couleur et silhouette) pour les véhicules sans photo ───
+-- Ne remplit que image_url vide : une photo ajoutée par le propriétaire n'est jamais écrasée. Rejoué sans risque.
+UPDATE vehicles v SET image_url = x.url, updated_at = now()
+FROM (VALUES
+  ('10000000-0000-4000-8000-000000000005'::uuid, '/images/vehicles/toyota-corolla.webp'),
+  ('10000000-0000-4000-8000-000000000006'::uuid, '/images/vehicles/toyota-hiace.webp'),
+  ('10000000-0000-4000-8000-000000000007'::uuid, '/images/vehicles/kia-picanto.webp'),
+  ('10000000-0000-4000-8000-000000000008'::uuid, '/images/vehicles/hyundai-grand-i10.webp'),
+  ('10000000-0000-4000-8000-000000000009'::uuid, '/images/vehicles/suzuki-swift.webp'),
+  ('10000000-0000-4000-8000-000000000010'::uuid, '/images/vehicles/toyota-yaris.webp'),
+  ('10000000-0000-4000-8000-000000000011'::uuid, '/images/vehicles/hyundai-elantra.webp'),
+  ('10000000-0000-4000-8000-000000000012'::uuid, '/images/vehicles/mercedes-classe-e.webp'),
+  ('10000000-0000-4000-8000-000000000014'::uuid, '/images/vehicles/kia-sportage.webp'),
+  ('10000000-0000-4000-8000-000000000015'::uuid, '/images/vehicles/toyota-land-cruiser-300.webp'),
+  ('10000000-0000-4000-8000-000000000016'::uuid, '/images/vehicles/renault-kangoo.webp'),
+  ('10000000-0000-4000-8000-000000000017'::uuid, '/images/vehicles/toyota-rav4.webp'),
+  ('10000000-0000-4000-8000-000000000018'::uuid, '/images/vehicles/hyundai-h1.webp'),
+  ('10000000-0000-4000-8000-000000000019'::uuid, '/images/vehicles/renault-clio.webp'),
+  ('10000000-0000-4000-8000-000000000020'::uuid, '/images/vehicles/mitsubishi-pajero-sport.webp'),
+  ('10000000-0000-4000-8000-000000000022'::uuid, '/images/vehicles/toyota-hilux.webp'),
+  ('10000000-0000-4000-8000-000000000024'::uuid, '/images/vehicles/hyundai-accent.webp')
+) AS x(id, url)
+WHERE v.id = x.id AND v.image_url IS NULL;

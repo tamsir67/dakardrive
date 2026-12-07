@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import fs from 'node:fs';
@@ -62,6 +63,13 @@ describe('Catalogue public', () => {
     }
     for (const cat of ['SUV 4x4', 'Berline', 'Citadine', 'Van', 'Utilitaire']) {
       assert.ok(items.some((v) => v.category === cat), `aucun véhicule de catégorie ${cat}`);
+    }
+    // Chaque véhicule de démonstration a un visuel, présent dans le site (variante mobile 640 px comprise).
+    for (const v of items as unknown as { imageUrl: string | null }[]) {
+      assert.ok(v.imageUrl, 'véhicule sans visuel');
+      for (const f of [v.imageUrl, v.imageUrl.replace(/\.webp$/, '-640.webp')]) {
+        assert.ok(existsSync(new URL(`../../frontend/public${f}`, import.meta.url)), `fichier manquant : ${f}`);
+      }
     }
   });
 
