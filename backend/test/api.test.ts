@@ -53,6 +53,18 @@ describe('Catalogue public', () => {
     }
   });
 
+  it('le jeu de démonstration propose des véhicules dans chaque ville et chaque catégorie', async () => {
+    const r = await get('/api/v1/vehicles?limit=100');
+    const items = r.json().items as { city: string; category: string }[];
+    assert.ok(r.json().total >= 20);
+    for (const city of ['Dakar', 'AIBD', 'Saly', 'Petite Côte', 'Thiès', 'Saint-Louis']) {
+      assert.ok(items.some((v) => v.city === city), `aucun véhicule à ${city}`);
+    }
+    for (const cat of ['SUV 4x4', 'Berline', 'Citadine', 'Van', 'Utilitaire']) {
+      assert.ok(items.some((v) => v.category === cat), `aucun véhicule de catégorie ${cat}`);
+    }
+  });
+
   it('filtre par ville, prix et disponibilité (exclut les véhicules déjà réservés)', async () => {
     const r = await get('/api/v1/vehicles?city=Dakar&maxDailyRate=50000');
     assert.ok(r.json().items.every((v: { city: string; dailyRateFcfa: number }) => v.city === 'Dakar' && v.dailyRateFcfa <= 50000));
