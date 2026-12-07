@@ -69,3 +69,60 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO gps_alerts (id, vehicle_id, alert_type, severity, zone_name, lat, lng) VALUES
   ('50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000006', 'BORDER_PROXIMITY', 'critical', 'Poste frontière de Karang (Gambie)', 13.7204, -16.4192)
 ON CONFLICT (id) DO NOTHING;
+
+-- ─── Catalogue étoffé (v1.3) : 18 véhicules de plus (24 au total), les 6 villes, de 17 000 à 140 000 FCFA/jour ───
+-- Idempotent : ON CONFLICT DO NOTHING (identifiant ou plaque déjà présents = ligne ignorée), rejoué sans risque à chaque démarrage.
+-- Photos : réutilisées uniquement pour le même modèle ; sinon photo neutre (image_url NULL), le propriétaire ajoute la sienne.
+-- Ces propriétaires n'ont pas de mot de passe démo : on s'y connecte par code SMS (affiché à l'écran en mode démo).
+INSERT INTO users (id, phone_e164, email, full_name, role, kyc_status, id_document_no, driver_license_no, city, segment, is_blacklisted, rating, consent_version, consent_at, phone_verified_at) VALUES
+  ('00000000-0000-4000-8000-000000000025', '+221776009900', NULL, 'Seynabou Mbaye · Thiès Location', 'agency', 'verified', 'CNI-1834198600127', NULL, 'Thiès', 'Entreprise', false, 4.7, '2026-11', now(), now()),
+  ('00000000-0000-4000-8000-000000000026', '+221776011223', NULL, 'Alioune Diagne · Ndar Cars', 'agency', 'verified', 'CNI-1845198500338', NULL, 'Saint-Louis', 'Entreprise', false, 4.8, '2026-11', now(), now()),
+  ('00000000-0000-4000-8000-000000000027', '+221776013445', NULL, 'Khady Sow', 'owner', 'verified', 'CNI-2856199200549', NULL, 'Dakar', 'Résident', false, 4.9, '2026-11', now(), now()),
+  ('00000000-0000-4000-8000-000000000028', '+221776015667', NULL, 'Babacar Ndour', 'owner', 'verified', 'CNI-1867198800750', NULL, 'Dakar', 'Diaspora', false, 4.6, '2026-11', now(), now()),
+  ('00000000-0000-4000-8000-000000000029', '+221776017889', NULL, 'Ndèye Coumba Faye', 'owner', 'verified', 'CNI-2878199000961', NULL, 'Saly', 'Résident', false, 4.8, '2026-11', now(), now())
+ON CONFLICT DO NOTHING;
+
+INSERT INTO vehicles (id, owner_id, brand, model, year, plate_number, category, city, zone, daily_rate_fcfa, deposit_fcfa, transmission, fuel, seats, daily_km_limit, instant_book, driver_available, aibd_delivery, allowed_zones, rules, image_url, inspection_status, lat, lng, speed_kmh, last_seen_at, rating, trips_count) VALUES
+  -- Dakar : citadines et berlines pour la ville
+  ('10000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000027', 'Kia', 'Picanto', 2022, 'DK-3127-KS', 'Citadine', 'Dakar', 'Sicap Liberté / Point E', 18000, 100000, 'Automatique', 'Essence', 4, 150, true, false, false,
+   'Grand Dakar, Rufisque, Diamniadio', 'Usage urbain. Non-fumeur. Retour avec le même niveau de carburant.', NULL, 'approved', 14.7105, -17.4560, 0, now(), 4.9, 42),
+  ('10000000-0000-4000-8000-000000000008', '00000000-0000-4000-8000-000000000028', 'Hyundai', 'Grand i10', 2021, 'DK-5590-BN', 'Citadine', 'Dakar', 'Ouakam', 17000, 100000, 'Manuelle', 'Essence', 5, 150, true, false, false,
+   'Grand Dakar, Rufisque', 'Idéal pour les courses en ville. Pas de sortie de la région de Dakar.', NULL, 'approved', 14.7240, -17.4870, 0, now(), 4.6, 27),
+  ('10000000-0000-4000-8000-000000000009', '00000000-0000-4000-8000-000000000020', 'Suzuki', 'Swift', 2023, 'DK-6604-TF', 'Citadine', 'Dakar', 'Les Almadies / Ngor', 21000, 120000, 'Automatique', 'Essence', 5, 180, true, false, true,
+   'Grand Dakar, Diamniadio, AIBD', 'Livraison possible à l''hôtel ou à l''AIBD.', NULL, 'approved', 14.7440, -17.5100, 0, now(), 4.8, 33),
+  ('10000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000027', 'Toyota', 'Yaris Hybride', 2024, 'DK-1185-KS', 'Citadine', 'Dakar', 'Mermoz / Sacré-Cœur', 26000, 150000, 'Automatique', 'Hybride', 5, 180, true, false, false,
+   'Grand Dakar, Diamniadio, AIBD, Thiès', 'Très économique en ville. Non-fumeur.', NULL, 'approved', 14.7030, -17.4720, 0, now(), 5.0, 12),
+  ('10000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000024', 'Hyundai', 'Elantra', 2022, 'DK-8423-AB', 'Berline', 'Dakar', 'Dakar Plateau', 32000, 150000, 'Automatique', 'Essence', 5, 200, false, true, true,
+   'Grand Dakar, AIBD, Thiès, Saly', 'Chauffeur disponible pour les rendez-vous d''affaires.', NULL, 'approved', 14.6700, -17.4370, 0, now(), 4.7, 21),
+  ('10000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000020', 'Mercedes-Benz', 'Classe E 220d', 2022, 'DK-0909-TF', 'Berline', 'Dakar', 'Les Almadies / Ngor', 95000, 500000, 'Automatique', 'Diesel', 5, 200, false, true, true,
+   'Grand Dakar, AIBD, Saly', 'Location avec chauffeur conseillée (mariages, délégations). Conducteur de 25 ans minimum.', NULL, 'approved', 14.7470, -17.5160, 0, now(), 4.9, 17),
+  -- Dakar : SUV et utilitaires
+  ('10000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000028', 'Hyundai', 'Tucson', 2021, 'DK-2275-BN', 'SUV 4x4', 'Dakar', 'Liberté 6 / VDN', 45000, 250000, 'Automatique', 'Diesel', 5, 200, true, false, true,
+   'Grand Dakar, AIBD, Thiès, Saly, Lac Rose', 'Non-fumeur. Animaux acceptés en cage.', '/images/vehicles/hyundai-tucson.webp', 'approved', 14.7280, -17.4620, 0, now(), 4.6, 26),
+  ('10000000-0000-4000-8000-000000000014', '00000000-0000-4000-8000-000000000021', 'Kia', 'Sportage', 2023, 'DK-4419-FN', 'SUV 4x4', 'Dakar', 'Fann / Point E', 47000, 250000, 'Automatique', 'Diesel', 5, 220, true, true, true,
+   'Grand Dakar, AIBD, Saly, Mbour, Thiès', 'Retour lavé ou forfait nettoyage de 5 000 FCFA.', NULL, 'approved', 14.6930, -17.4640, 0, now(), 4.8, 14),
+  ('10000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000020', 'Toyota', 'Land Cruiser 300 VX', 2024, 'DK-0300-TF', 'SUV 4x4', 'Dakar', 'Les Almadies / Ngor', 140000, 800000, 'Automatique', 'Diesel', 7, 250, false, true, true,
+   'Tout le Sénégal (sortie du territoire interdite)', 'Chauffeur obligatoire hors de Dakar. Conducteur de 28 ans minimum.', NULL, 'approved', 14.7460, -17.5130, 0, now(), 5.0, 9),
+  ('10000000-0000-4000-8000-000000000016', '00000000-0000-4000-8000-000000000021', 'Renault', 'Kangoo Express', 2021, 'DK-7731-FN', 'Utilitaire', 'Dakar', 'Zone industrielle / Hann', 25000, 150000, 'Manuelle', 'Diesel', 2, 200, true, false, false,
+   'Grand Dakar, Rufisque, Diamniadio, Thiès', 'Charge utile 650 kg. Transport de personnes interdit à l''arrière.', NULL, 'approved', 14.7180, -17.4290, 0, now(), 4.7, 36),
+  -- AIBD : prise en main à l'aéroport
+  ('10000000-0000-4000-8000-000000000017', '00000000-0000-4000-8000-000000000022', 'Toyota', 'RAV4 Hybride', 2023, 'TH-2207-AM', 'SUV 4x4', 'AIBD', 'Aéroport Blaise Diagne (AIBD)', 52000, 300000, 'Automatique', 'Hybride', 5, 250, true, true, true,
+   'Dakar, AIBD, Saly, Thiès, Touba', 'Remise au parking P1 de l''AIBD. Siège bébé sur demande (3 000 FCFA/jour).', NULL, 'approved', 14.6712, -17.0725, 0, now(), 4.9, 44),
+  ('10000000-0000-4000-8000-000000000018', '00000000-0000-4000-8000-000000000022', 'Hyundai', 'H-1 Grand Starex', 2022, 'TH-2290-AM', 'Van', 'AIBD', 'Diass / Aéroport AIBD', 65000, 300000, 'Automatique', 'Diesel', 9, 300, false, true, true,
+   'Tout le Sénégal (Casamance sur accord écrit)', 'Idéal familles et groupes à l''arrivée. Chauffeur conseillé.', NULL, 'approved', 14.6740, -17.0790, 0, now(), 4.8, 23),
+  -- Saly / Petite Côte : vacances et pistes
+  ('10000000-0000-4000-8000-000000000019', '00000000-0000-4000-8000-000000000029', 'Renault', 'Clio V', 2022, 'TH-6352-NF', 'Citadine', 'Saly', 'Saly Centre', 22000, 120000, 'Manuelle', 'Essence', 5, 180, true, false, true,
+   'Saly, Mbour, Somone, Ngaparou, AIBD', 'Parfaite pour la Petite Côte. Nettoyage sable facturé si excessif.', NULL, 'approved', 14.4475, -17.0085, 0, now(), 4.8, 29),
+  ('10000000-0000-4000-8000-000000000020', '00000000-0000-4000-8000-000000000023', 'Mitsubishi', 'Pajero Sport', 2021, 'TH-9126-CD', 'SUV 4x4', 'Petite Côte', 'Mbour / Joal-Fadiouth', 60000, 350000, 'Automatique', 'Diesel', 7, 250, false, true, true,
+   'Petite Côte, Siné-Saloum, Kaolack, AIBD, Dakar', 'Pistes du Saloum autorisées. Traversée en pirogue interdite.', NULL, 'approved', 14.4170, -16.9650, 0, now(), 4.7, 18),
+  -- Thiès
+  ('10000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000025', 'Dacia', 'Duster', 2021, 'TH-4402-SM', 'SUV 4x4', 'Thiès', 'Thiès Centre / Randoulène', 32000, 180000, 'Manuelle', 'Diesel', 5, 220, true, true, true,
+   'Thiès, Dakar, AIBD, Touba, Saly, Kayar', 'Pistes autorisées hors saison des pluies.', '/images/vehicles/dacia-duster.webp', 'approved', 14.7910, -16.9260, 0, now(), 4.7, 31),
+  ('10000000-0000-4000-8000-000000000022', '00000000-0000-4000-8000-000000000025', 'Toyota', 'Hilux Double Cabine', 2022, 'TH-4415-SM', 'Utilitaire', 'Thiès', 'Thiès Centre / Randoulène', 55000, 300000, 'Manuelle', 'Diesel', 5, 300, false, true, false,
+   'Tout le Sénégal (sortie du territoire interdite)', 'Benne : 1 tonne maximum. Usage chantier ou agricole accepté.', NULL, 'conditional', 14.7930, -16.9300, 0, now(), 4.6, 12),
+  -- Saint-Louis
+  ('10000000-0000-4000-8000-000000000023', '00000000-0000-4000-8000-000000000026', 'Toyota', 'Land Cruiser Prado', 2021, 'SL-1960-ND', 'SUV 4x4', 'Saint-Louis', 'Île de Saint-Louis / Sor', 75000, 400000, 'Automatique', 'Diesel', 7, 250, false, true, false,
+   'Saint-Louis, Langue de Barbarie, Djoudj, Podor, Louga, Dakar', 'Parc du Djoudj et Lompoul avec chauffeur uniquement. Frontière mauritanienne interdite.', '/images/vehicles/toyota-prado.webp', 'approved', 16.0260, -16.5050, 0, now(), 4.8, 22),
+  ('10000000-0000-4000-8000-000000000024', '00000000-0000-4000-8000-000000000026', 'Hyundai', 'Accent', 2022, 'SL-2048-ND', 'Berline', 'Saint-Louis', 'Sor / Gare routière', 24000, 120000, 'Manuelle', 'Essence', 5, 200, true, false, false,
+   'Saint-Louis, Louga, Dakar, Thiès', 'Non-fumeur. Retour avec le même niveau de carburant.', NULL, 'approved', 16.0180, -16.4900, 0, now(), 4.7, 16)
+ON CONFLICT DO NOTHING;

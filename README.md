@@ -77,6 +77,8 @@ npm run dev                   # http://localhost:5173
 
 Chaque profil se connecte avec son **identifiant** (numéro de téléphone, ou e-mail s'il en a un) et son **mot de passe**. Mot de passe démo commun : `Dakar2026demo` (comptes créés seulement si `SEED_DEMO=true`, jamais en production). La connexion par code SMS reste possible : en mode démonstration, le code s'affiche à l'écran.
 
+Le catalogue de démonstration compte **24 véhicules** (citadines dès 17 000 FCFA/jour, berlines, SUV, vans, utilitaires, jusqu'au Land Cruiser 300 à 140 000 FCFA/jour) répartis à Dakar, à l'AIBD, à Saly, sur la Petite Côte, à Thiès et à Saint-Louis, chez 4 particuliers et 5 agences. `backend/seeds/demo.sql` est rejoué à chaque démarrage quand `SEED_DEMO=true` : il ajoute ce qui manque sans rien dupliquer ni écraser.
+
 Un nouvel utilisateur peut aussi **créer son compte** lui-même (onglet « Créer un compte ») : nom, téléphone confirmé par code SMS, mot de passe, profil locataire, propriétaire, agence ou chauffeur. Les profils mécanicien et administrateur ne s'obtiennent pas par inscription : un administrateur les attribue dans le back-office (Utilisateurs › rôle).
 
 | Profil | Téléphone | Ce qu'on peut tester |
