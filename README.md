@@ -2,6 +2,17 @@
 
 Plateforme de location de véhicules entre particuliers et agences au Sénégal (Dakar, aéroport AIBD, Saly, Petite Côte, Thiès, Saint-Louis). Prix en francs CFA (XOF), paiement Wave et Orange Money, interface en français (anglais et wolof en option), conformité à la loi n° 2008-12 sur les données personnelles.
 
+## Où en est le projet (7 décembre 2026)
+
+| Évolution | Contenu | PR |
+|---|---|---|
+| Connexion et inscription | Connexion par identifiant (téléphone ou e-mail) et mot de passe pour tous les profils, inscription libre (locataire, propriétaire, agence, chauffeur), mot de passe oublié par code SMS, verrouillage après 5 échecs | [#1](https://github.com/tamsir67/dakardrive/pull/1) |
+| Mise en ligne sur Render | `render.yaml` : un seul service web (l'API sert aussi le site) et une base PostgreSQL gratuite ; redéploiement automatique à chaque fusion sur `main` | [#2](https://github.com/tamsir67/dakardrive/pull/2) |
+| Inscription et disponibilité | Numéro copié-collé (contacts, WhatsApp) accepté à l'inscription ; le site relance seul le chargement pendant un redéploiement ou le réveil du service Render | [#4](https://github.com/tamsir67/dakardrive/pull/4) |
+| Catalogue de démonstration | 24 véhicules dans les 6 villes, 9 loueurs (4 particuliers, 5 agences), de 17 000 à 140 000 FCFA/jour | [#3](https://github.com/tamsir67/dakardrive/pull/3) |
+| Réseaux sociaux | Logos Facebook, Instagram, X, TikTok et LinkedIn en pied de page. **Adresses provisoires** : à remplacer dans `frontend/src/components/SocialLinks.tsx` une fois les comptes créés | [#5](https://github.com/tamsir67/dakardrive/pull/5) |
+| Visuels des véhicules | 7 vraies photos et 17 illustrations par modèle (« photo réelle à venir ») ; une photo ajoutée par le propriétaire n'est jamais écrasée | [#6](https://github.com/tamsir67/dakardrive/pull/6) |
+
 ## Architecture
 
 Deux projets indépendants qui ne communiquent que par une API REST documentée.
@@ -16,13 +27,13 @@ dakardrive/
 │   ├── openapi.yaml    contrat de l'API (OpenAPI 3.1), servi sur /api/docs
 │   └── Dockerfile
 ├── frontend/           Site web : React 19, Vite 8, Tailwind CSS 4, TypeScript
-│   ├── src/            pages, composants, client API
-│   ├── public/         logo, favicons, photos optimisées (WebP)
+│   ├── src/            pages, composants, client API (27 tests)
+│   ├── public/         logo, favicons, photos et illustrations des véhicules (WebP)
 │   ├── nginx.conf      service statique + en-têtes de sécurité (CSP…)
 │   └── Dockerfile
 ├── docs/               règles métier, modèles juridiques, spécification cible
-├── render.yaml         Blueprint Render (base PostgreSQL + service web unique)
-├── Dockerfile.render   image Render : site compilé et servi par l'API
+├── render.yaml         Blueprint Render (service unique API + site, base PostgreSQL)
+├── Dockerfile.render   image Render : le site est compilé puis servi par l'API
 ├── docker-compose.yml  pile de production (HTTPS Caddy + site + API + base + sauvegardes)
 ├── docker-compose.local.yml  surcouche pour l'essai sur ordinateur
 ├── deploy/             Caddyfile (HTTPS) et script de sauvegarde
@@ -89,7 +100,7 @@ npm run dev                   # http://localhost:5173
 
 Chaque profil se connecte avec son **identifiant** (numéro de téléphone, ou e-mail s'il en a un) et son **mot de passe**. Mot de passe démo commun : `Dakar2026demo` (comptes créés seulement si `SEED_DEMO=true`, jamais en production). La connexion par code SMS reste possible : en mode démonstration, le code s'affiche à l'écran.
 
-Le catalogue de démonstration compte **24 véhicules** (citadines dès 17 000 FCFA/jour, berlines, SUV, vans, utilitaires, jusqu'au Land Cruiser 300 à 140 000 FCFA/jour) répartis à Dakar, à l'AIBD, à Saly, sur la Petite Côte, à Thiès et à Saint-Louis, chez 4 particuliers et 5 agences. `backend/seeds/demo.sql` est rejoué à chaque démarrage quand `SEED_DEMO=true` : il ajoute ce qui manque sans rien dupliquer ni écraser.
+Le catalogue de démonstration compte **24 véhicules**, chacun avec une photo ou une illustration de son modèle (citadines dès 17 000 FCFA/jour, berlines, SUV, vans, utilitaires, jusqu'au Land Cruiser 300 à 140 000 FCFA/jour) répartis à Dakar, à l'AIBD, à Saly, sur la Petite Côte, à Thiès et à Saint-Louis, chez 4 particuliers et 5 agences. `backend/seeds/demo.sql` est rejoué à chaque démarrage quand `SEED_DEMO=true` : il ajoute ce qui manque sans rien dupliquer ni écraser.
 
 Un nouvel utilisateur peut aussi **créer son compte** lui-même (onglet « Créer un compte ») : nom, téléphone confirmé par code SMS (un numéro copié-collé depuis les contacts ou WhatsApp est accepté), mot de passe, profil locataire, propriétaire, agence ou chauffeur. Les profils mécanicien et administrateur ne s'obtiennent pas par inscription : un administrateur les attribue dans le back-office (Utilisateurs › rôle).
 

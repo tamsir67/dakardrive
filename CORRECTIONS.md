@@ -2,13 +2,14 @@
 
 ## Version 1.2.1 (7 décembre 2026) : mise en ligne sur Render
 
-**84 tests backend et 26 tests frontend** passent.
+**84 tests backend et 27 tests frontend** passent.
 
 | # | Fichier | Problème | Correction |
 |---|---|---|---|
 | 1 | — | Aucune configuration pour Render : le `docker-compose.yml` vise un VPS avec Caddy | `render.yaml` (base PostgreSQL 16 gratuite + un seul service web), `Dockerfile.render`, l'API sert le site compilé (`FRONTEND_DIR`), guide `DEPLOIEMENT-RENDER.md` |
 | 2 | `backend/src/config.ts` | En production, les codes SMS ne pouvaient pas s'afficher : impossible de s'inscrire sur une démonstration sans passerelle SMS | `DEMO_INSTANCE=true` autorise `OTP_DEV_MODE` en production (instance de démonstration uniquement) |
 | 3 | `frontend/src/lib/phone.ts`, `backend/src/lib/phone.ts` | Un numéro **copié-collé** (contacts, WhatsApp) contient des caractères invisibles : l'inscription affichait « Une erreur inattendue est survenue » sans contacter le serveur | Seuls les chiffres et le « + » initial sont gardés ; numéro invalide = message clair (`UserError`) ; erreurs imprévues détaillées dans la console |
+| 4 | `frontend/src/lib/api.ts` | Pendant un redéploiement ou le réveil du service gratuit, Render renvoie 502/503 : le catalogue affichait « Le service est momentanément indisponible » | Les lectures (GET) sont relancées automatiquement jusqu'à 3 fois (1,5 s, 3 s, 6 s) ; les écritures ne sont jamais rejouées |
 
 ## Version 1.2 (6 décembre 2026) : connexion par profil et inscription libre
 

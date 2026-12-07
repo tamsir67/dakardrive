@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, errorMessage, qs, session } from './api';
+import { api, ApiError, errorMessage, qs, retryPolicy, session } from './api';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+retryPolicy.delaysMs = [0, 0, 0];
 
 afterEach(() => { vi.unstubAllGlobals(); session.set(null); });
 
@@ -42,5 +44,20 @@ describe('client API', () => {
     const e = await api.get('/vehicles').catch((err: unknown) => err);
     expect(e).toBeInstanceOf(ApiError);
     expect(errorMessage(e)).toMatch(/momentanément indisponible/);
+  });
+
+  it('relance une lecture pendant un redéploiement ou un réveil (502/503), jamais une écriture', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('<html>502</html>', { status: 502 }))
+      .mockResolvedValueOnce(new Response('<html>503</html>', { status: 503 }))
+      .mockResolvedValueOnce(json(200, { items: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(api.get('/vehicles')).resolves.toEqual({ items: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const postMock = vi.fn().mockResolvedValue(new Response('<html>502</html>', { status: 502 }));
+    vi.stubGlobal('fetch', postMock);
+    await expect(api.post('/bookings', {})).rejects.toBeInstanceOf(ApiError);
+    expect(postMock).toHaveBeenCalledTimes(1);
   });
 });
