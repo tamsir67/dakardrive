@@ -104,5 +104,7 @@ export function errorMessage(e: unknown): string {
     return first && e.code === 'VALIDATION' ? `${e.message} : ${first.message}` : e.message;
   }
   if (e instanceof UserError) return e.message;
+  // Erreur imprévue côté navigateur : détail dans la console pour le diagnostic.
+  console.error(e);
   return 'Une erreur inattendue est survenue. Réessayez.';
 }

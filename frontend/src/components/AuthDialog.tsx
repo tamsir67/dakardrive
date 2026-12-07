@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { api, errorMessage, session } from '../lib/api';
+import { api, errorMessage, session, UserError } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { ROLE_LABEL } from '../lib/format';
 import { normalizePhone } from '../lib/phone';
@@ -73,7 +73,7 @@ function AuthFlow() {
   /** Envoie un code SMS pour l'usage donné et passe à l'étape de saisie du code. */
   const sendCode = (purpose: Purpose, next: Step) => run(async () => {
     const normalized = normalizePhone(phone);
-    if (!normalized) throw new Error(PHONE_ERROR);
+    if (!normalized) throw new UserError(PHONE_ERROR);
     const r = await api.post<{ devCode?: string }>('/auth/otp/request', { phone: normalized, purpose });
     setDevCode(r.devCode ?? null);
     setPhone(normalized);
